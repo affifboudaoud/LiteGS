@@ -155,7 +155,27 @@ class DensityControllerOfficial(DensityControllerBase):
         improves: high SSIM → small keep_ratio → prune more aggressively.
 
         PSNR is blended in as a secondary signal for robustness to outlier frames.
+
+        Ablation switches (see DensifyParams):
+          - fixed_keep_ratio > 0 bypasses the formula entirely and pins the keep
+            ratio to that constant (fixed-ratio baselines, experiment E2).
+          - calibration_signal selects which quality signal drives `raw` (E9).
+          adp_components is handled downstream (prune_speedysplat and the
+          TamingGS adaptive-target override), after the ratio is set.
         """
+        fixed = float(getattr(self.densify_params, "fixed_keep_ratio", 0.0))
+        if fixed > 0.0:
+            self._calibrated_keep_ratio = fixed
+            self._calibrated = True
+            print(f"[ADP] calib iter={iteration}: keep_ratio={fixed:.3f} (FIXED; psnr={train_psnr:.2f}, ssim={train_ssim:.3f})")
+            wandb.log({
+                "score_mass/calibrated_keep_ratio": self._calibrated_keep_ratio,
+                "score_mass/calibration_psnr":      train_psnr,
+                "score_mass/calibration_ssim":      train_ssim,
+                "score_mass/fixed_keep_ratio":      fixed,
+            }, iteration)
+            return
+
         # SSIM signal: already in [0,1]
         ssim_keep = 1.0 - float(train_ssim)
 
@@ -164,7 +184,15 @@ class DensityControllerOfficial(DensityControllerBase):
         psnr_norm = (max(15.0, min(35.0, float(train_psnr))) - 15.0) / 20.0
         psnr_keep = 1.0 - psnr_norm   # high PSNR → simple → prune more → low keep
 
-        raw = 0.5 * ssim_keep + 0.5 * psnr_keep
+        signal = getattr(self.densify_params, "calibration_signal", "fused")
+        if signal == "fused":
+            raw = 0.5 * ssim_keep + 0.5 * psnr_keep
+        elif signal == "psnr":
+            raw = psnr_keep
+        elif signal == "ssim":
+            raw = ssim_keep
+        else:
+            raise ValueError(f"Unknown calibration_signal: {signal!r} (expected 'fused', 'psnr', or 'ssim')")
 
 
         # 4. Aggressive — keeps 15–85% (close to original behaviour) -> -1)
@@ -189,8 +217,26 @@ class DensityControllerOfficial(DensityControllerBase):
         # self._calibrated_keep_ratio = float(max(0.40, min(0.75, 0.40 + 0.35 * raw)))
         # # garden → 0.50
 
-        # # 1c. keeps 45–75% -> 5)
-        self._calibrated_keep_ratio = float(max(0.45, min(0.75, 0.45 + 0.30 * raw)))
+        # # 1c. keeps 45–75% -> 5)  [now parameterized via rho_lo/rho_span (E8)]
+        _lo = float(getattr(self.densify_params, "rho_lo", 0.45))
+        _span = float(getattr(self.densify_params, "rho_span", 0.30))
+        # Coarse-bin ablation (CVPR review pass): quantize the complexity signal r into
+        # `coarse_bin_count` equal bins over [0,1] and map each bin's midpoint through the
+        # SAME affine map, so 'coarse_bin' is exactly a discretized version of 'continuous'.
+        # coarse_bin_count=2 emulates a hand-set indoor/outdoor step function; the ablation
+        # tests whether continuous per-scene adaptivity earns its keep over a coarse split.
+        _mode = getattr(self.densify_params, "calibration_mode", "continuous")
+        if _mode == "coarse_bin":
+            _k = max(1, int(getattr(self.densify_params, "coarse_bin_count", 2)))
+            _raw_c = max(0.0, min(1.0, raw))
+            _b = min(_k - 1, int(_raw_c * _k))      # bin index 0..k-1
+            _raw_q = (_b + 0.5) / _k                 # bin midpoint in (0,1)
+            raw_used = _raw_q
+        elif _mode == "continuous":
+            raw_used = raw
+        else:
+            raise ValueError(f"Unknown calibration_mode: {_mode!r} (expected 'continuous' or 'coarse_bin')")
+        self._calibrated_keep_ratio = float(max(_lo, min(_lo + _span, _lo + _span * raw_used)))
         # # garden → 0.53
 
         # # 1d. keeps 50–75% (very conservative) -> 6)
@@ -200,6 +246,9 @@ class DensityControllerOfficial(DensityControllerBase):
 
         self._calibrated = True
 
+        print(f"[ADP] calib iter={iteration}: keep_ratio={self._calibrated_keep_ratio:.3f} "
+              f"(signal={signal}, mode={_mode}, r={raw:.3f}, r_used={raw_used:.3f}, "
+              f"psnr={train_psnr:.2f}, ssim={train_ssim:.3f})")
         wandb.log({
             "score_mass/calibrated_keep_ratio": self._calibrated_keep_ratio,
             "score_mass/calibration_psnr":      train_psnr,
@@ -264,16 +313,24 @@ class DensityControllerOfficial(DensityControllerBase):
                 "calibrate_ADP_from_quality() must be called before pruning."
             )
 
+        # Component ablation (E10): with 'target_only', pruning ignores the
+        # calibrated ratio and uses a constant base keep ratio (midpoint of the
+        # calibration range), so only the densification target stays adaptive.
+        components = getattr(self.densify_params, "adp_components", "full")
+        if components not in ("full", "target_only", "prune_only", "none"):
+            raise ValueError(f"Unknown adp_components: {components!r} (expected 'full', 'target_only', 'prune_only', or 'none')")
+        base_keep_ratio = 0.60 if components == "target_only" else self._calibrated_keep_ratio
+
         # Hard prune: floor at 0.80 so each step removes at most 20% of Gaussians.
         # _calibrated_keep_ratio floors at 0.25 for high-quality scenes, so without
         # the 0.80 floor, strength=2.0 still only keeps 50% — too aggressive when
         # compounding over multiple hard prune steps.
         if is_hard_prune:
             keep_ratio = float(max(0.10, min(0.95,
-                self._calibrated_keep_ratio * self.densify_params.hard_prune_strength
+                base_keep_ratio * self.densify_params.hard_prune_strength
             )))
         else:
-            keep_ratio = self._calibrated_keep_ratio
+            keep_ratio = base_keep_ratio
 
         wandb.log({
             "score_mass/is_hard_prune":  int(is_hard_prune),
@@ -429,14 +486,17 @@ class DensityControllerOfficial(DensityControllerBase):
 
     @torch.no_grad()
     def step(self,optimizer:torch.optim.Optimizer,epoch:int,iteration:int,scores,num_training_views):
+        # adp_components='none' -> no score-based pruning at all (LiteGS baseline)
+        _adp_off = getattr(self.densify_params, "adp_components", "full") == "none"
         if epoch<self.densify_params.densify_until and epoch>=self.densify_params.densify_from:
             bUpdate=False
             if epoch%self.densify_params.densification_interval==0:
-                
+
                 self.split_and_clone(optimizer,epoch)
 
                 # Speedy-Splat soft pruning during densification
-                if  (epoch >= self.densify_params.soft_prune_from_epoch) and \
+                if  (not _adp_off) and \
+                    (epoch >= self.densify_params.soft_prune_from_epoch) and \
                     (epoch % self.densify_params.soft_prune_epoch_interval == 0):
                     print(f"Soft pruning at epoch {epoch} ####")
                     self.prune_speedysplat(optimizer,scores,iteration)
@@ -451,7 +511,7 @@ class DensityControllerOfficial(DensityControllerBase):
                 torch.cuda.empty_cache()
 
         # Speedy-Splat hard pruning after densification
-        if (self.densify_params.hard_prune and
+        if ((not _adp_off) and self.densify_params.hard_prune and
         epoch >= self.densify_params.densify_until and
         (epoch - self.densify_params.densify_until) % self.densify_params.hard_prune_epoch_interval == 0):
             print(f"Hard pruning at epoch {epoch} ####")
@@ -479,10 +539,17 @@ class DensityControllerTamingGS(DensityControllerOfficial):
         super().calibrate_ADP_from_quality(train_psnr, train_ssim, iteration)
 
         # Adaptive densification target — needs self.target_points_num from this class
-        _MIN_TARGET = 600_000
-        self._adaptive_target_primitives = int(
-            _MIN_TARGET + (self.target_points_num - _MIN_TARGET) * self._calibrated_keep_ratio
-        )
+        # Component ablation (E10): with 'prune_only', the densification budget
+        # stays at the configured target and only pruning is adaptive.
+        if getattr(self.densify_params, "adp_components", "full") == "prune_only":
+            self._adaptive_target_primitives = int(self.target_points_num)
+        else:
+            _MIN_TARGET = 600_000
+            self._adaptive_target_primitives = int(
+                _MIN_TARGET + (self.target_points_num - _MIN_TARGET) * self._calibrated_keep_ratio
+            )
+        print(f"[ADP] calib iter={iteration}: adaptive_target={self._adaptive_target_primitives} "
+              f"(original={self.target_points_num}, components={getattr(self.densify_params, 'adp_components', 'full')})")
         wandb.log({
             "densify/adaptive_target_primitives": self._adaptive_target_primitives,
             "densify/original_target_primitives": self.target_points_num,

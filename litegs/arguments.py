@@ -108,7 +108,33 @@ class DensifyParams(ParamGroup):
     target_primitives=3000000
     
     # mass_threshold = 0.94
-    lambda_s = 0.9 # 90% speedy-splat and 10% opacity
+    lambda_s = 0.95 # 95% speedy-splat and 5% opacity (canonical, selected by ablation)
+
+    # --- ADP ablation switches (CVPR paper experiments E2/E9/E10) ---
+    # fixed_keep_ratio > 0 disables quality calibration and uses this constant
+    # keep ratio everywhere (pruning AND adaptive densification target). 0.0 = off.
+    fixed_keep_ratio = 0.0
+    # Which training-quality signal drives calibration: 'fused' (0.5*SSIM + 0.5*PSNR,
+    # default), 'psnr', or 'ssim'.
+    calibration_signal = 'fused'
+    # Which half of density control the calibrated ratio steers:
+    # 'full' (default), 'target_only' (adaptive densify target, constant 0.60 prune
+    # keep ratio), 'prune_only' (adaptive pruning, fixed densify target), or
+    # 'none' (ADP off entirely: no calibration, no score pruning -> LiteGS baseline).
+    adp_components = 'full'
+    # Keep-ratio affine map rho = clip(lo + span*r, lo, lo+span)  (E8 ablation)
+    rho_lo = 0.45
+    rho_span = 0.30
+    # Calibration schedule: 'default' (3 fixed points + every hard prune),
+    # 'once' (only at soft_prune_from_epoch), 'every' (every epoch)  (E11 ablation)
+    calibration_schedule = 'default'
+    # Calibration mode (coarse-bin ablation, CVPR review pass): 'continuous' (default,
+    # the affine map rho=lo+span*r) vs. 'coarse_bin' (quantize the complexity signal r
+    # into coarse_bin_count equal bins and map each bin's midpoint through the SAME
+    # affine map). coarse_bin_count=2 emulates a hand-set indoor/outdoor step function;
+    # the ablation tests whether continuous per-scene adaptivity beats a coarse split.
+    calibration_mode = 'continuous'
+    coarse_bin_count = 2
 
     verbosity = True # False to disable irrelevant WandB logs in trainer.py and densify.py. Only shows: final Testing PSNR, Testing SSIM, Gaussian count, render time, rasterize time, backward time, and total time.
 

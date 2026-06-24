@@ -152,16 +152,25 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
             total_iteration_time=0
             densification_pruning_time=0
 
-            soft_prune_bool = (
+            # adp_components='none' disables ADP entirely (no calibration, no
+            # score pruning) -> baseline LiteGS behavior with fixed densify target.
+            _adp_off = getattr(dp, "adp_components", "full") == "none"
+            soft_prune_bool = (not _adp_off) and (
                 epoch >= dp.densify_from and epoch < dp.densify_until and
                 epoch >= dp.soft_prune_from_epoch and epoch % dp.soft_prune_epoch_interval == 0
             )
-            hard_prune_bool = (
+            hard_prune_bool = (not _adp_off) and (
                 dp.hard_prune and epoch >= dp.densify_until and
                 (epoch - dp.densify_until) % dp.hard_prune_epoch_interval == 0
             )
             prune_bool = soft_prune_bool or hard_prune_bool
-            _should_calibrate = (epoch in _fixed_calibration_epochs) or hard_prune_bool
+            _cal_sched = getattr(dp, "calibration_schedule", "default")
+            if _cal_sched == "once":
+                _should_calibrate = (not _adp_off) and epoch == dp.soft_prune_from_epoch
+            elif _cal_sched == "every":
+                _should_calibrate = not _adp_off
+            else:
+                _should_calibrate = (not _adp_off) and ((epoch in _fixed_calibration_epochs) or hard_prune_bool)
 
             scores = torch.zeros(opacity.numel(), device=opacity.device, dtype=opacity.dtype) if prune_bool else None
             if prune_bool:

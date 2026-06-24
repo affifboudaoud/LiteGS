@@ -182,8 +182,20 @@ def load_frames(path:str,image_dir:str)->tuple[dict[int,PinHoleCameraInfo],list[
     ImageFrameList:list[ImageFrame]=[]
 
     for CameraArg in cam_intrinsics.values():
-        if(CameraArg.model=="PINHOLE"):
-            CameraInfoDict[CameraArg.id]=PinHoleCameraInfo(CameraArg.id,CameraArg.width,CameraArg.height,CameraArg.params)
+        # PinHoleCameraInfo only needs [fx, fy] (it derives FoV as focal/width and
+        # assumes the principal point is centered). Map the common COLMAP models to
+        # pinhole intrinsics; SIMPLE_* / *RADIAL distortion coeffs are negligible here
+        # (k~2e-3) and are dropped, matching standard 3DGS preprocessing.
+        model=CameraArg.model
+        p=CameraArg.params
+        if model in ("SIMPLE_PINHOLE","SIMPLE_RADIAL","RADIAL"):
+            fx=fy=p[0]
+        elif model in ("PINHOLE","OPENCV","FULL_OPENCV","OPENCV_FISHEYE"):
+            fx,fy=p[0],p[1]
+        else:
+            print(f"[load_frames] unsupported camera model {model}; skipping camera {CameraArg.id}")
+            continue
+        CameraInfoDict[CameraArg.id]=PinHoleCameraInfo(CameraArg.id,CameraArg.width,CameraArg.height,[fx,fy])
 
     for ImgArg in cam_extrinsics.values():
         if ImgArg.camera_id in CameraInfoDict.keys():
