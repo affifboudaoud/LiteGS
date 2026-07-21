@@ -136,6 +136,18 @@ class DensifyParams(ParamGroup):
     calibration_mode = 'continuous'
     coarse_bin_count = 2
 
+    # --- LP-3DGS port (paper experiment E28) ------------------------------------
+    # Replaces our calibrated keep ratio with LP-3DGS's learned prune mask, so their
+    # adaptation and ours can be compared on the SAME substrate instead of across
+    # different base renderers. Off by default: with lp3dgs_mask=False nothing here is
+    # allocated and the training loop is unchanged. See training/lp3dgs_mask.py.
+    # Values are LP-3DGS's own defaults, and keep their names so provenance is obvious.
+    lp3dgs_mask = False
+    lp3dgs_mask_lr = 0.05            # their set_mask() hardcodes 0.05 on a separate AdamW
+    lp3dgs_lambda_mask = 0.0005      # sparsity weight on mean(sigmoid(mask))
+    lp3dgs_gumbel_temp = 0.5         # their opt.gumbel_temp
+    lp3dgs_train_mask_iters = 500    # length of the mask-training window
+
     verbosity = True # False to disable irrelevant WandB logs in trainer.py and densify.py. Only shows: final Testing PSNR, Testing SSIM, Gaussian count, render time, rasterize time, backward time, and total time.
 
     #discard

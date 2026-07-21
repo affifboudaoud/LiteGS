@@ -18,6 +18,7 @@ from .. import data
 from .. import io_manager
 from .. import scene
 from . import optimizer
+from . import lp3dgs_mask
 from ..data import CameraFrameDataset
 from .. import render
 from ..utils.statistic_helper import StatisticsHelperInst
@@ -107,6 +108,9 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
     if dp.densify_until<0:
         dp.densify_until=int(total_epoch*0.8/dp.opacity_reset_interval)*dp.opacity_reset_interval+1
     density_controller=densify.DensityControllerTamingGS(norm_radius,dp,pp.cluster_size>0,init_points_num)
+    # E28: LP-3DGS's learned prune mask, for comparing their adaptation with ours on the
+    # same substrate. Inert unless dp.lp3dgs_mask is set (see training/lp3dgs_mask.py).
+    lp_mask_ctrl=lp3dgs_mask.LPMaskController(dp,op,density_controller,op.iterations,len(trainingset))
     StatisticsHelperInst.reset(xyz.shape[-2],xyz.shape[-1],density_controller.is_stats_needed)
     progress_bar = tqdm(range(start_epoch, total_epoch), desc="Training progress")
     progress_bar.update(0)
@@ -198,7 +202,10 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                 #cluster culling
                 if VERBOSE:
                     preprocess_start.record()
-                visible_chunkid,culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity=render.render_preprocess(cluster_origin,cluster_extend,frustumplane,view_matrix,xyz,scale,rot,sh_0,sh_rest,opacity,op,pp,actived_sh_degree)
+                # E28 hook 1/3: gate opacity by LP-3DGS's learned mask. Returns `opacity`
+                # unchanged unless the mask is live, so the default path is untouched.
+                gated_opacity=lp_mask_ctrl.gate(opacity)
+                visible_chunkid,culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity=render.render_preprocess(cluster_origin,cluster_extend,frustumplane,view_matrix,xyz,scale,rot,sh_0,sh_rest,gated_opacity,op,pp,actived_sh_degree)
                 if VERBOSE:
                     preprocess_end.record()
 
@@ -216,10 +223,16 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                 loss+=(culled_scale).square().mean()*op.reg_weight
                 if pp.enable_transmitance:
                     loss+=(1-transmitance).abs().mean()
+                # E28 hook 2/3: LP-3DGS's sparsity term on the mask. Returns 0.0 when the
+                # mask is not live, so this is a no-op on the default path.
+                loss=loss+lp_mask_ctrl.regularisation()
 
                 backward_start.record()
                 loss.backward()
                 backward_end.record()
+                # E28 hook 3/3: advance the mask's own optimizer (separate from the
+                # Gaussian optimizer, matching LP-3DGS).
+                lp_mask_ctrl.step(iteration)
 
                 if StatisticsHelperInst.bStart:
                     StatisticsHelperInst.backward_callback() 
@@ -397,6 +410,17 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
 
         _densify_t0 = time.perf_counter()
         xyz,scale,rot,sh_0,sh_rest,opacity=density_controller.step(opt,epoch,epoch,scores,len(trainingset))
+        # E28 hook 4/4: LP-3DGS mask lifecycle, at epoch boundaries so it composes with the
+        # density controller's own parameter surgery. Both calls are no-ops when disabled.
+        if lp_mask_ctrl.enabled:
+            _lp_importance=lp3dgs_mask.radsplat_importance(StatisticsHelperInst)
+            if _lp_importance is not None:
+                lp_mask_ctrl.maybe_build(iteration,_lp_importance)
+            _lp_pruned=lp_mask_ctrl.maybe_prune(iteration,opt)
+            if _lp_pruned is not None:
+                xyz,scale,rot,sh_0,sh_rest,opacity=_lp_pruned
+                with torch.no_grad():
+                    cluster_origin,cluster_extend=scene.cluster.get_cluster_AABB(xyz,scale.exp(),torch.nn.functional.normalize(rot,dim=0))
         if (dp.hard_prune and epoch >= dp.densify_until and (epoch - dp.densify_until) % dp.hard_prune_epoch_interval == 0 and pp.cluster_size > 0):
             with torch.no_grad():
                 cluster_origin,cluster_extend=scene.cluster.get_cluster_AABB(xyz,scale.exp(),torch.nn.functional.normalize(rot,dim=0))
