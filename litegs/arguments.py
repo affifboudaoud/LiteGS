@@ -147,6 +147,9 @@ class DensifyParams(ParamGroup):
     lp3dgs_lambda_mask = 0.0005      # sparsity weight on mean(sigmoid(mask))
     lp3dgs_gumbel_temp = 0.5         # their opt.gumbel_temp
     lp3dgs_train_mask_iters = 500    # length of the mask-training window
+    # Forces the dense-gradient path without enabling the mask, so the AdaKeep control
+    # arm of E28 runs on exactly the same substrate configuration as the masked arm.
+    lp3dgs_dense_grad = False
 
     verbosity = True # False to disable irrelevant WandB logs in trainer.py and densify.py. Only shows: final Testing PSNR, Testing SSIM, Gaussian count, render time, rasterize time, backward time, and total time.
 

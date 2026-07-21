@@ -33,6 +33,19 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
           test_epochs=[],save_ply=[],save_checkpoint=[],start_checkpoint:str=None):
     
     VERBOSE = dp.verbosity
+
+    # E28: the LP-3DGS mask gates opacity with a dense elementwise transform, which is
+    # incompatible with the sparse-gradient path (autograd ends up dividing a sparse grad
+    # by a dense tensor). The choice must be made HERE, before get_optimizer below, because
+    # that builds SparseGaussianAdam vs the dense optimizer from this same flag and the two
+    # have different step() signatures. Note pp.sparse_grad is a store_true with default
+    # True, so it cannot be turned off from the command line at all.
+    # Both E28 arms (ours and the LP-3DGS mask) are run with --lp3dgs_dense_grad so they
+    # share one substrate configuration; this changes neither method's algorithm.
+    if getattr(dp,"lp3dgs_mask",False) or getattr(dp,"lp3dgs_dense_grad",False):
+        if pp.sparse_grad:
+            pp.sparse_grad=False
+            print("[LP-3DGS] sparse_grad disabled for this run (dense gradients)")
     
     densification_pruning_start = torch.cuda.Event(enable_timing=True)
     densification_pruning_end = torch.cuda.Event(enable_timing=True)
@@ -110,7 +123,16 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
     density_controller=densify.DensityControllerTamingGS(norm_radius,dp,pp.cluster_size>0,init_points_num)
     # E28: LP-3DGS's learned prune mask, for comparing their adaptation with ours on the
     # same substrate. Inert unless dp.lp3dgs_mask is set (see training/lp3dgs_mask.py).
-    lp_mask_ctrl=lp3dgs_mask.LPMaskController(dp,op,density_controller,op.iterations,len(trainingset))
+    lp_mask_ctrl=lp3dgs_mask.LPMaskController(dp,op,density_controller,op.iterations,len(trainingset),pp)
+    if lp_mask_ctrl.enabled:
+        # Statistics are only accumulated on epochs the density controller asks for, which
+        # are densification/hard-prune epochs. The mask window sits after densification, so
+        # extend the predicate to cover it or the importance score is never available.
+        # Shadowing the bound method on the instance also survives densify.py's own
+        # StatisticsHelperInst.reset() calls, which re-register self.is_stats_needed.
+        _orig_is_stats_needed=density_controller.is_stats_needed
+        density_controller.is_stats_needed=(
+            lambda epoch,_o=_orig_is_stats_needed:_o(epoch) or lp_mask_ctrl.needs_stats(epoch))
     StatisticsHelperInst.reset(xyz.shape[-2],xyz.shape[-1],density_controller.is_stats_needed)
     progress_bar = tqdm(range(start_epoch, total_epoch), desc="Training progress")
     progress_bar.update(0)

@@ -169,9 +169,10 @@ class LPMaskController:
     """
 
     def __init__(self, dp, op, density_controller, total_iterations: int,
-                 iters_per_epoch: int):
+                 iters_per_epoch: int, pp=None):
         self.enabled = bool(getattr(dp, "lp3dgs_mask", False))
-        self.dp, self.op = dp, op
+        self.dp, self.op, self.pp = dp, op, pp
+        self._sparse_grad_saved = getattr(pp, "sparse_grad", None) if pp is not None else None
         self.density_controller = density_controller
         self.total_iterations = total_iterations
         self.iters_per_epoch = max(1, iters_per_epoch)
@@ -190,6 +191,21 @@ class LPMaskController:
         self.end_iter = self.start_iter + int(getattr(dp, "lp3dgs_train_mask_iters", 500))
 
     # -- hooks -------------------------------------------------------------
+    def needs_stats(self, epoch: int) -> bool:
+        """True for epochs overlapping the mask window, so statistics stay live.
+
+        LiteGS only accumulates per-primitive statistics on epochs where
+        ``DensityController.is_stats_needed`` says so, which is densification and
+        hard-prune epochs. Our window deliberately sits *after* densification, so without
+        this the importance score is simply absent and the mask never gets built. The
+        trainer composes this with the controller's own predicate.
+        """
+        if not self.enabled or self.pruned:
+            return False
+        lo = self.start_iter // self.iters_per_epoch - 1
+        hi = self.end_iter // self.iters_per_epoch + 1
+        return lo <= epoch <= hi
+
     def active(self, iteration: int) -> bool:
         return self.enabled and self.mask is not None and not self.pruned
 
@@ -215,7 +231,12 @@ class LPMaskController:
 
     def maybe_build(self, iteration: int, importance: torch.Tensor) -> bool:
         """Create the mask once the window opens. Returns True when it was built."""
-        if not self.enabled or self.mask is not None or iteration < self.start_iter:
+        # `self.pruned` is essential, not redundant: maybe_prune() clears self.mask, so
+        # without it the window re-opens after the prune and builds a second mask that
+        # gates opacity for the rest of training and never fires. That silently degrades
+        # quality rather than erroring.
+        if (not self.enabled or self.pruned or self.mask is not None
+                or iteration < self.start_iter):
             return False
         self.mask = PruneMask(importance.flatten().float(),
                               lr=float(getattr(self.dp, "lp3dgs_mask_lr", 0.05)),
