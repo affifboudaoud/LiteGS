@@ -1,0 +1,4 @@
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000

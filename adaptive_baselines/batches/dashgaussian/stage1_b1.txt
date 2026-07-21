@@ -1,0 +1,4 @@
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|matched|--max_n_gaussian 1161344
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|matched|--max_n_gaussian 1096704
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|matched|--max_n_gaussian 935168
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|matched|--max_n_gaussian 891008

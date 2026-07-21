@@ -1,0 +1,4 @@
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|p40|--prune_percent 0.4
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|p40|--prune_percent 0.4
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|p40|--prune_percent 0.4
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|p40|--prune_percent 0.4

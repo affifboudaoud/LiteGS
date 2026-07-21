@@ -1,0 +1,1 @@
+playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|matched|--max_n_gaussian 643584

@@ -1,0 +1,4 @@
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|repro_big|--budget 5728191 --mode final_count --densification_interval 100
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|repro_big|--budget 1548960 --mode final_count --densification_interval 100
+truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/taming3dgs/scenes/truck|images|repro_big|--budget 2584171 --mode final_count --densification_interval 100
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|repro_big|--budget 3273600 --mode final_count --densification_interval 100

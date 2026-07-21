@@ -1,0 +1,4 @@
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|mask|--use_importance_mask
+truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs/scenes/truck|images|mask|--use_importance_mask
+train|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs/scenes/train|images|mask|--use_importance_mask
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|mask|--use_importance_mask

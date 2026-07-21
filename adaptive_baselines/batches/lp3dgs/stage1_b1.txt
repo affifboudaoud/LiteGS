@@ -1,0 +1,4 @@
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|mask|--use_importance_mask
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|mask|--use_importance_mask
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|mask|--use_importance_mask
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|mask|--use_importance_mask

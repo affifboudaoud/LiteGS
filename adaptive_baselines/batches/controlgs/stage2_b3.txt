@@ -1,0 +1,4 @@
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|la1e-7_30k|--lambda_opacity 1e-7 --iterations 30000
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|la2e-7_30k|--lambda_opacity 2e-7 --iterations 30000
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|la2e-7_30k|--lambda_opacity 2e-7 --iterations 30000
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|la2e-7_30k|--lambda_opacity 2e-7 --iterations 30000

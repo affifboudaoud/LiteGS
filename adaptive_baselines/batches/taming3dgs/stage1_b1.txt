@@ -1,0 +1,4 @@
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|matched|--budget 1161344 --mode final_count --densification_interval 100
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|matched|--budget 1096704 --mode final_count --densification_interval 100
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|matched|--budget 935168 --mode final_count --densification_interval 100
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|matched|--budget 891008 --mode final_count --densification_interval 100

@@ -1,0 +1,4 @@
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|repro100k|--lambda_opacity 3e-7 --iterations 100000
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|repro100k|--lambda_opacity 3e-7 --iterations 100000
+truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/scenes/truck|images|repro100k|--lambda_opacity 3e-7 --iterations 100000
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|repro100k|--lambda_opacity 3e-7 --iterations 100000

@@ -1,0 +1,4 @@
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|b2000k|--budget 2000000 --mode final_count --densification_interval 100

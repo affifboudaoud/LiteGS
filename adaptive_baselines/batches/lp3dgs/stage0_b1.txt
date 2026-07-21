@@ -1,0 +1,4 @@
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|repro_mask|--use_importance_mask
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|repro_mask|--use_importance_mask
+truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs/scenes/truck|images|repro_mask|--use_importance_mask
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|repro_mask|--use_importance_mask

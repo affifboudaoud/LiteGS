@@ -1,0 +1,4 @@
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|b600k|--max_n_gaussian 600000
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|b600k|--max_n_gaussian 600000
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|b600k|--max_n_gaussian 600000
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|b600k|--max_n_gaussian 600000

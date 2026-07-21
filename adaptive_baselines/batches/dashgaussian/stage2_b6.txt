@@ -1,0 +1,4 @@
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|b1200k|--max_n_gaussian 1200000
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|b1200k|--max_n_gaussian 1200000
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|b1200k|--max_n_gaussian 1200000
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|b1200k|--max_n_gaussian 1200000

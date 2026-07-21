@@ -1,0 +1,4 @@
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|matched|--max_n_gaussian 1051136
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|matched|--max_n_gaussian 665344
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|matched|--max_n_gaussian 841088
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|matched|--max_n_gaussian 725376

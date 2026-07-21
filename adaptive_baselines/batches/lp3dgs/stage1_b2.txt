@@ -1,0 +1,4 @@
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|mask|--use_importance_mask
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|mask|--use_importance_mask
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|mask|--use_importance_mask
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|mask|--use_importance_mask

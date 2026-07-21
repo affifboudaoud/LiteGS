@@ -1,0 +1,4 @@
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|diagL1e-9_30k|--lambda_opacity 1e-9 --iterations 30000
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|diagL1e-8_30k|--lambda_opacity 1e-8 --iterations 30000
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|diagL1e-7_30k|--lambda_opacity 1e-7 --iterations 30000
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|diagL3e-7_100k|--lambda_opacity 3e-7 --iterations 100000

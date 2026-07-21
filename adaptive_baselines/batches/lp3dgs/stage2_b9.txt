@@ -1,0 +1,4 @@
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|p90|--prune_percent 0.9
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|p90|--prune_percent 0.9
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|p90|--prune_percent 0.9
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|p90|--prune_percent 0.9

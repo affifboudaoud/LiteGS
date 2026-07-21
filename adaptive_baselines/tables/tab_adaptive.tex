@@ -1,0 +1,40 @@
+% E22/E24/E25/E26 -- head-to-head against the adaptive density-control methods.
+% EVERY row is our own run on one GH200 under ONE protocol (every-8th test split,
+% m360 indoor images_2 / outdoor images_4, LPIPS = VGG, 30k iterations unless noted).
+% This table replaces the fully-transcribed positional table that used to sit here;
+% the methods with no public code (RLGS, Prune Wisely) moved to supp/tab_baselines_reported.tex.
+%
+% Regenerate the row block with:  python results/gen_tables.py adaptive
+% Source CSV: results/E27_adaptive.csv (built by results/build_e27.py).
+% Rows are Mip-NeRF 360 means over all nine scenes, matching the arena of the
+% positional table this supersedes.
+%
+% Per-method notes for the caption / reviewer questions:
+%  - ControlGS has no primitive-count target; its matched-budget lambda_opacity is
+%    interpolated per scene from its own 5-point sweep (log N_G vs log lambda).
+%    It also defaults to 100k iterations, so it appears at BOTH 100k (its published
+%    protocol) and 30k (iteration-matched to every other row here).
+%  - Taming 3DGS and DashGaussian take an exact count, so their matched rows are exact.
+%  - LP-3DGS learns its own prune ratio and cannot be pinned to a count, the same
+%    situation as Speedy-Splat; its row is at its learned operating point.
+%  - LP-3DGS uses the authors' own released RadSplat scoring, not a substitute.
+\begin{table*}[t]
+\centering
+\caption{\textbf{Head-to-head against adaptive density control} (Mip-NeRF~360, nine
+scenes). Unlike the positional comparison it replaces, every row here is our own run on
+identical hardware under a single protocol, at \method{}'s per-scene primitive budget
+where the method admits a count target. \emph{Control} is what sets the per-scene budget.
+\method{} is the only entry that sets both densification and pruning from achieved
+quality with no per-scene or per-deployment knob.}
+\label{tab:adaptive}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c c c l l}
+\toprule
+Method & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$\downarrow$ & \numg$\downarrow$ & Time$\downarrow$ & Base & Control \\
+\midrule
+% BEGIN GENERATED (python results/gen_tables.py adaptive)
+% END GENERATED
+\bottomrule
+\end{tabular}
+\end{table*}

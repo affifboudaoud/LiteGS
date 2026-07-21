@@ -1,0 +1,4 @@
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/scenes/truck|images|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+train|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/scenes/train|images|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000

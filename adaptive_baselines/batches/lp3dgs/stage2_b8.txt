@@ -1,0 +1,4 @@
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|p90|--prune_percent 0.9
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|p90|--prune_percent 0.9
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|p90|--prune_percent 0.9
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|p90|--prune_percent 0.9

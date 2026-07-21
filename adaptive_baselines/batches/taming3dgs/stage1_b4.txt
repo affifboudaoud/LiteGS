@@ -1,0 +1,1 @@
+playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|matched|--budget 643584 --mode final_count --densification_interval 100

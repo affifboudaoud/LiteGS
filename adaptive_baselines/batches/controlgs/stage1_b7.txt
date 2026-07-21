@@ -1,0 +1,2 @@
+drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|la3e-7_30k|--lambda_opacity 3e-7 --iterations 30000
+playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|la3e-7_30k|--lambda_opacity 3e-7 --iterations 30000

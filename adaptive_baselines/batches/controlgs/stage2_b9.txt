@@ -1,0 +1,4 @@
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|la8e-7_30k|--lambda_opacity 8e-7 --iterations 30000
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|la8e-7_30k|--lambda_opacity 8e-7 --iterations 30000
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|la8e-7_30k|--lambda_opacity 8e-7 --iterations 30000
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|la8e-7_30k|--lambda_opacity 8e-7 --iterations 30000

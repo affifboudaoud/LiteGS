@@ -1,0 +1,4 @@
+stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|b600k|--budget 600000 --mode final_count --densification_interval 100
+treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|b600k|--budget 600000 --mode final_count --densification_interval 100
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|b600k|--budget 600000 --mode final_count --densification_interval 100
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|b600k|--budget 600000 --mode final_count --densification_interval 100

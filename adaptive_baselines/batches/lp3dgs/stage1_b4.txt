@@ -1,0 +1,1 @@
+playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|mask|--use_importance_mask

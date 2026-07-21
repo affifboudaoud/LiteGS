@@ -1,0 +1,4 @@
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|b300k|--max_n_gaussian 300000
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|b600k|--max_n_gaussian 600000
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|b600k|--max_n_gaussian 600000
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|b600k|--max_n_gaussian 600000

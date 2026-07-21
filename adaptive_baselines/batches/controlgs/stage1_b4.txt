@@ -1,0 +1,4 @@
+playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|la3e-7_100k|--lambda_opacity 3e-7 --iterations 100000
+bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|la3e-7_30k|--lambda_opacity 3e-7 --iterations 30000
+flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|la3e-7_30k|--lambda_opacity 3e-7 --iterations 30000
+garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|la3e-7_30k|--lambda_opacity 3e-7 --iterations 30000

@@ -1,0 +1,4 @@
+room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|b2000k|--budget 2000000 --mode final_count --densification_interval 100
+bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|b2000k|--budget 2000000 --mode final_count --densification_interval 100
