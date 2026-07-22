@@ -1,11 +1,17 @@
 #!/bin/bash
 #SBATCH -A g34
 #SBATCH -J e28_lp3dgs
-#SBATCH --partition=normal
+#SBATCH --partition=debug
 #SBATCH --nodes=1
-#SBATCH -t 01:30:00
+#SBATCH -t 00:30:00
 #SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/repro/logs/e28_%x_%j.out
 #SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/repro/logs/e28_%x_%j.err
+#
+# Partition: debug by default. Measured runtime for a 1-4 scene batch is 7-13 min, well
+# inside the 30 min cap, and debug usually has free nodes when normal is fully
+# allocated. debug allows only 2 submitted jobs, so for the full 9-scene campaign
+# override on the command line instead of editing this file:
+#     sbatch -p normal -t 01:00:00 run_e28.sh <batch>
 #
 # E28 -- LP-3DGS's learned prune mask running INSIDE LiteGS, so their adaptation and
 # ours are measured on the same substrate (see LiteGS_forked/litegs/training/lp3dgs_mask.py).
