@@ -447,7 +447,7 @@ class GaussiansRasterFunc(torch.autograd.Function):
         enable_depth:bool=False
     ):
    
-        img,transmitance,depth,lst_contributor,packed_params,fragment_count,fragment_weight=litegs_fused.rasterize_forward(sorted_pointId,tile_start_index,
+        img,transmitance,depth,lst_contributor,packed_params,fragment_count,fragment_weight,fragment_weight_max=litegs_fused.rasterize_forward(sorted_pointId,tile_start_index,
                                                                                             ndc,cov2d_inv,color,opacities,
                                                                                             tiles,img_h,img_w,tile_h,tile_w,
                                                                                             StatisticsHelperInst.bStart,

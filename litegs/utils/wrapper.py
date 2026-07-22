@@ -448,11 +448,20 @@ class GaussiansRasterFunc(torch.autograd.Function):
         enable_depth:bool=False
     ):
    
-        img,transmitance,depth,lst_contributor,packed_params,fragment_count,fragment_weight=litegs_fused.rasterize_forward(sorted_pointId,tile_start_index,
+        img,transmitance,depth,lst_contributor,packed_params,fragment_count,fragment_weight,fragment_weight_max=litegs_fused.rasterize_forward(sorted_pointId,tile_start_index,
                                                                                             ndc,cov2d_inv,color,opacities,
                                                                                             tiles,img_h,img_w,tile_h,tile_w,
                                                                                             StatisticsHelperInst.bStart,
                                                                                             enable_transmitance,enable_depth)
+
+        # RadSplat importance (LP-3DGS port, E28): per-primitive max blending weight.
+        # Recorded here rather than in backward because it is pure forward data; the
+        # compacted variant scatters into the full clustered buffer via compact_mask, which
+        # render_preprocess set before this call, and accumulates the max ACROSS calls,
+        # giving max-over-views for free. Only runs when statistics are enabled, which is
+        # the same flag passed to the kernel as enable_statistic.
+        if StatisticsHelperInst.bStart:
+            StatisticsHelperInst.update_max_min_compact("fragment_weight_max",fragment_weight_max)
 
         ctx.save_for_backward(sorted_pointId,tile_start_index,transmitance,lst_contributor,packed_params,tiles,fragment_count,fragment_weight)
         ctx.arg_tile_size=(tile_h,tile_w)

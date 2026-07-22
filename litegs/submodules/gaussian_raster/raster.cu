@@ -156,6 +156,25 @@ inline __device__ void warp_reduce_sum<float3, false>(float3& data)
     data.z = scaled_value_z * inv_scaler;
 }
 
+// --- RadSplat importance score (per-primitive max blending weight) -------------------
+// Used only when enable_statistic is set, to reproduce LP-3DGS's importance signal:
+// the maximum alpha*T a primitive attains at any pixel. Both helpers exploit the fact
+// that blending weights are NON-NEGATIVE, so the IEEE-754 bit pattern of a float orders
+// identically to the same bits read as an unsigned int. That is what makes a max over
+// the integer representation correct, and it is why these must never be handed a
+// negative value.
+
+inline __device__ void warp_reduce_max(float& data)
+{
+    unsigned int bits = __float_as_uint(data);
+    bits = __reduce_max_sync(0xffffffff, bits);
+    data = __uint_as_float(bits);
+}
+
+inline __device__ void atomicMaxFloat(float* addr, float value)
+{
+    atomicMax(reinterpret_cast<unsigned int*>(addr), __float_as_uint(value));
+}
 
 
 template <int tile_size_y, int tile_size_x, bool enable_statistic, bool enable_trans, bool enable_depth>
@@ -170,6 +189,7 @@ __global__ void raster_forward_kernel(
     torch::PackedTensorAccessor32<short, 4, torch::RestrictPtrTraits> output_last_contributor,    //[batch,tile,tilesize,tilesize]
     torch::PackedTensorAccessor32<int32_t, 3, torch::RestrictPtrTraits> out_fragment_count,  //[batch,1,point_num]
     torch::PackedTensorAccessor32<float, 3, torch::RestrictPtrTraits> out_fragment_weight_sum,  //[batch,1,point_num]
+    torch::PackedTensorAccessor32<float, 3, torch::RestrictPtrTraits> out_fragment_weight_max,  //[batch,1,point_num] RadSplat score
     int tiles_num_x)
 {
     //assert blockDim.x==32
@@ -241,6 +261,7 @@ __global__ void raster_forward_kernel(
                 any_active = 0;
                 unsigned int fragment_count = 0x0;//ushort2
                 half2 weight_sum = half2(0, 0);
+                half2 weight_max = half2(0, 0);// RadSplat: max alpha*T over this thread's pixels
 #pragma unroll
                 for (int i = 0; i < PIXELS_PER_THREAD; i++)
                 {
@@ -266,6 +287,7 @@ __global__ void raster_forward_kernel(
                     {
                         fragment_count += (0x00010001u & alpha_valid_mask);
                         weight_sum += weight;
+                        weight_max = __hmax2(weight_max, weight);
                     }
 
                     reg_buffer[i].r += (point_color_x2.r * weight);
@@ -284,10 +306,18 @@ __global__ void raster_forward_kernel(
                     warp_reduce_sum<unsigned int, false>(reduced_fragment_count);
                     float weight_sum_f32 = float(weight_sum.x + weight_sum.y);
                     warp_reduce_sum<float, false>(weight_sum_f32);
+                    // RadSplat score: max over pixels, then max over warp lanes. INV_SCALER
+                    // is essential -- reg_buffer[].t starts at SCALER(=128) to dodge half
+                    // underflow, so the raw value is 128x a true blending weight. Storing it
+                    // unscaled would saturate LP-3DGS's gumbel gate and stop the mask
+                    // learning. The pixel outputs are unscaled the same way above.
+                    float weight_max_f32 = fmaxf(float(weight_max.x), float(weight_max.y)) * INV_SCALER;
+                    warp_reduce_max(weight_max_f32);
                     if (threadIdx.x == 0)
                     {
                         atomicAdd(&out_fragment_count[batch_id][0][point_id], reduced_fragment_count);
                         atomicAdd(&out_fragment_weight_sum[batch_id][0][point_id], weight_sum_f32);
+                        atomicMaxFloat(&out_fragment_weight_max[batch_id][0][point_id], weight_max_f32);
                     }
 
                 }
@@ -358,6 +388,7 @@ output_depth.packed_accessor32<float, 5, torch::RestrictPtrTraits>(),\
 output_last_contributor.packed_accessor32<short, 4, torch::RestrictPtrTraits>(),\
 fragment_count.packed_accessor32<int32_t, 3, torch::RestrictPtrTraits>(),\
 fragment_weight_sum.packed_accessor32<float, 3, torch::RestrictPtrTraits>(),\
+fragment_weight_max.packed_accessor32<float, 3, torch::RestrictPtrTraits>(),\
 tilesnum_x
 
 #define ENCODE(STATISTIC, TRANS, DEPTH) (((STATISTIC)*1)<<2)|(((TRANS)*1)<<1)|((DEPTH)*1)
@@ -440,6 +471,8 @@ std::vector<at::Tensor> rasterize_forward(
 
     at::Tensor fragment_count = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kI32));
     at::Tensor fragment_weight_sum = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kFloat32));
+    // RadSplat score buffer; zeros is the correct atomicMax identity for non-negative weights
+    at::Tensor fragment_weight_max = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kFloat32));
 
     {
         int tiles_per_block = 4;
@@ -477,7 +510,7 @@ std::vector<at::Tensor> rasterize_forward(
         CUDA_CHECK_ERRORS;
     }
 
-    return { output_img ,output_transmitance,output_depth ,output_last_contributor,packed_params,fragment_count,fragment_weight_sum };
+    return { output_img ,output_transmitance,output_depth ,output_last_contributor,packed_params,fragment_count,fragment_weight_sum,fragment_weight_max };
 }
 
 
@@ -532,6 +565,8 @@ std::vector<at::Tensor> rasterize_forward_packed(
     int points_num = packed_params.size(1);
     at::Tensor fragment_count = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kI32));
     at::Tensor fragment_weight_sum = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kFloat32));
+    // RadSplat score buffer; zeros is the correct atomicMax identity for non-negative weights
+    at::Tensor fragment_weight_max = torch::zeros({ viewsnum,1,points_num }, packed_params.options().dtype(torch::kFloat32));
 
     {
         int tiles_per_block = 4;
@@ -569,7 +604,7 @@ std::vector<at::Tensor> rasterize_forward_packed(
         CUDA_CHECK_ERRORS;
     }
 
-    return { output_img ,output_transmitance,output_depth ,output_last_contributor,fragment_count,fragment_weight_sum };
+    return { output_img ,output_transmitance,output_depth ,output_last_contributor,fragment_count,fragment_weight_sum,fragment_weight_max };
 }
 
 

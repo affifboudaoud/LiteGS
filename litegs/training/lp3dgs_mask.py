@@ -86,6 +86,9 @@ def gate_opacity(opacity: torch.Tensor, gate: torch.Tensor,
     return torch.log(p) - torch.log1p(-p)
 
 
+radsplat_last_source = "unset"
+
+
 def radsplat_importance(statistics_helper) -> torch.Tensor | None:
     """Per-primitive importance for the mask, following RadSplat's blending-weight family.
 
@@ -112,10 +115,16 @@ def radsplat_importance(statistics_helper) -> torch.Tensor | None:
     """
     hard = statistics_helper.get_max("fragment_weight_max")
     if hard is not None:
-        return hard.squeeze().detach().float()
+        radsplat_importance.last_source = "radsplat_max"
+        # Primitives never rasterised keep the -inf the max buffer is initialised with.
+        # Clamping to 0 is both numerically necessary (mask * -inf gives NaN once a mask
+        # reaches 0) and semantically right: a primitive that contributed to no pixel has
+        # zero importance and should be the first thing the mask drops.
+        return hard.squeeze().detach().float().clamp_min(0.0)
     soft = statistics_helper.get_mean("fragment_weight")
     if soft is None:
         return None
+    radsplat_importance.last_source = "FALLBACK_mean"
     mean = soft[0] if isinstance(soft, (tuple, list)) else soft
     return mean.squeeze().detach().float()
 
@@ -241,6 +250,16 @@ class LPMaskController:
         self.mask = PruneMask(importance.flatten().float(),
                               lr=float(getattr(self.dp, "lp3dgs_mask_lr", 0.05)),
                               temperature=float(getattr(self.dp, "lp3dgs_gumbel_temp", 0.5)))
+        # V2: the score's provenance and range decide whether this is RadSplat's signal at
+        # all. A true blending weight lies in [0,1]; a max near 128 means INV_SCALER was
+        # missed, and "source=mean" means the rasterizer statistic is absent and we silently
+        # fell back. Either way the gate behaves differently from LP-3DGS, so print it
+        # rather than infer it from the prune ratio afterwards.
+        self._score_source = getattr(radsplat_importance, "last_source", "unknown")
+        imp = importance.flatten().float()
+        print(f"[LP-3DGS] importance source={self._score_source} "
+              f"min={imp.min().item():.4g} mean={imp.mean().item():.4g} "
+              f"max={imp.max().item():.4g} nonzero={(imp > 0).float().mean().item():.3f}")
         print(f"[LP-3DGS] mask built at iter {iteration} over {importance.numel()} primitives "
               f"(window {self.start_iter}-{self.end_iter})")
         return True
