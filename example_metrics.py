@@ -10,6 +10,7 @@ import json
 import litegs
 import litegs.config
 import litegs.utils
+from litegs.utils.ssim_reference import ssim as ssim_reference
 import shutil
 
 
@@ -90,6 +91,11 @@ if __name__ == "__main__":
         denoised_training_extr,denoised_training_intr=torch.load(os.path.join(lp.model_path,"point_cloud","finish","viewproj.pth"))
 
     #metrics
+    # SSIM is reported with the reference estimator of the official 3DGS metrics.py
+    # (litegs.utils.ssim_reference), the one every method we compare against is measured
+    # with. torchmetrics uses a different estimator (border cropped rather than
+    # zero-padded) and reads ~0.001-0.004 lower; it is kept as SSIM_torchmetrics below so
+    # numbers extracted before 2026-07-27 remain traceable.
     ssim_metrics=ssim.StructuralSimilarityIndexMeasure(data_range=(0.0,1.0)).cuda()
     psnr_metrics=psnr.PeakSignalNoiseRatio(data_range=(0.0,1.0)).cuda()
     lpip_metrics=lpip.LearnedPerceptualImagePatchSimilarity(net_type='vgg').cuda()
@@ -103,6 +109,7 @@ if __name__ == "__main__":
     with torch.no_grad():
         for loader_name,loader in loaders.items():
             ssim_list=[]
+            ssim_tm_list=[]
             psnr_list=[]
             lpips_list=[]
             for index,(view_matrix,proj_matrix,frustumplane,gt_image,idx) in enumerate(loader):
@@ -127,7 +134,8 @@ if __name__ == "__main__":
                 img,transmitance,depth,normal,primitive_visible,_=litegs.render.render(view_matrix,proj_matrix,culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity,
                                                             lp.sh_degree,gt_image.shape[2:],pp)
                 psnr_value=psnr_metrics(img,gt_image)
-                ssim_list.append(ssim_metrics(img,gt_image).unsqueeze(0))
+                ssim_list.append(ssim_reference(img,gt_image).unsqueeze(0))
+                ssim_tm_list.append(ssim_metrics(img,gt_image).unsqueeze(0))
                 psnr_list.append(psnr_value.unsqueeze(0))
                 lpips_list.append(lpip_metrics(img,gt_image).unsqueeze(0))
                 if loader_name=="Testset":
@@ -136,6 +144,7 @@ if __name__ == "__main__":
                     plt.imsave(os.path.join(lp.model_path,loader_name,"{}-{:.2f}-rd.png".format(index,float(psnr_value))),img.detach().cpu()[0].permute(1,2,0).numpy())
                     plt.imsave(os.path.join(lp.model_path,loader_name,"{}-{:.2f}-gt.png".format(index,float(psnr_value))),gt_image.detach().cpu()[0].permute(1,2,0).numpy())
             ssim_mean=torch.concat(ssim_list,dim=0).mean()
+            ssim_tm_mean=torch.concat(ssim_tm_list,dim=0).mean()
             psnr_mean=torch.concat(psnr_list,dim=0).mean()
             lpips_mean=torch.concat(lpips_list,dim=0).mean()
 
@@ -143,4 +152,5 @@ if __name__ == "__main__":
             print("  SSIM : {:>12.7f}".format(float(ssim_mean)))
             print("  PSNR : {:>12.7f}".format(float(psnr_mean)))
             print("  LPIPS: {:>12.7f}".format(float(lpips_mean)))
+            print("  SSIM_torchmetrics: {:>12.7f}".format(float(ssim_tm_mean)))
             print("")
