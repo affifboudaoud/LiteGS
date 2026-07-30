@@ -28,6 +28,10 @@ class ParamGroup:
             else:
                 if t == bool:
                     group.add_argument("--" + key, default=value, action="store_true")
+                    # store_true alone cannot express "off" for a True-default flag, which
+                    # is what a scene too large to preload every frame onto the GPU needs.
+                    # Same dest, so extract() picks it up under the original name.
+                    group.add_argument("--no_" + key, dest=key, action="store_false")
                 else:
                     group.add_argument("--" + key, default=value, type=t)
         return
@@ -91,6 +95,35 @@ class OptimizationParams(ParamGroup):
         super().__init__(parser, "Optimization Parameters")
 
 class DensifyParams(ParamGroup):
+    """Density-control parameters. The defaults are the configuration the paper reports.
+
+    The controller maps training-view PSNR to a keep ratio through one affine expression,
+
+        rho = 1/s + C * (P - P*)   ==   rho_a + rho_c * P,   rho_a = 1/s - C*P*
+
+    with P* = 20 dB (RMSE 0.1, the quality floor below which a scene is exempt from
+    post-densification pruning), C = rho_c = -0.0075, and s = hard_prune_strength = 1.7.
+    That one ratio scales the densification target (t_min = 0, so T_adapt = rho*T) and
+    sets both prune phases.
+
+    Several parameters below are legacy: they are consumed only by
+    calibration_form='window', which reproduces the earlier seven-constant controller and
+    is kept so its results remain reproducible. They are marked as such individually.
+    """
+    # How the epoch-valued control points below are interpreted.
+    #   'absolute'  use them verbatim, as every run up to and including E44 does.
+    #   'fraction'  read them as positions in a reference schedule of schedule_ref_epochs
+    #               epochs and rescale to the scene's actual epoch budget, which is
+    #               iterations//views and therefore varies with view count.
+    # The constants were fit on 125-311 view scenes, where the budget lands at 96-240
+    # epochs and every control point falls inside it. On a several-thousand-view scene
+    # the budget collapses (5616 views at 30k iterations gives 5 epochs) and densify_until
+    # drops below densify_from, so densification, soft pruning and calibration all go
+    # silently inert while the run still reports a PSNR. 'fraction' is what makes the
+    # frozen constants meaningful outside the view-count range they were fit in.
+    # Check any scene with repro/schedule_preflight.py before spending a GPU on it.
+    schedule_mode = 'absolute'
+    schedule_ref_epochs = 150   # 30k iterations over ~200 views, the in-distribution regime
     densification_interval = 5
     densify_from = 3
     densify_until = -1
@@ -102,32 +135,77 @@ class DensifyParams(ParamGroup):
     soft_prune_epoch_interval = 5
     hard_prune = True
     hard_prune_epoch_interval = 12
-    hard_prune_strength = 1.8 # < 1.0 → prune harder than soft prune; > 1.0 → prune softer than soft prune; = 1.0 → same as soft prune
+    hard_prune_strength = 1.7  # rho(P*) = 1/s: the keep ratio at the quality floor
 
     # Goal for densification
     target_primitives=3000000
+    # Floor of the adaptive densification target T_adapt = t_min + (T - t_min)*rho.
+    # 0 makes the target simply rho*T, removing the constant (campaign stage E35).
+    t_min = 0
+    # How the hard-prune keep ratio is derived from the calibrated one:
+    #   'scale_nocap' rho_hard = rho * s                 [default, the paper]
+    #   'scale'       rho_hard = min(rho * s, 0.95)      the pre-2026-07 form
+    #   'complement'  rho_hard = 1 - (1 - rho) / s
+    # The cap existed only because rho*s could exceed 1. Under the anchored map
+    # rho = 1/s + C(P - P*) it cannot, above the quality floor: rho*s = 1 + s*C*(P - P*)
+    # and C < 0. Below the floor rho*s > 1 and the scene is exempt from post-densification
+    # pruning, which is the intended behaviour rather than the degenerate case.
+    hard_prune_form = 'scale_nocap'
+    # Divide the per-event hard-prune aggressiveness by the number of hard-prune events
+    # the schedule will fire, so the total post-densification factor no longer depends on
+    # hard_prune_epoch_interval (stage E36b).
+    hard_prune_norm_k = False
     
-    # mass_threshold = 0.94
-    lambda_s = 0.95 # 95% speedy-splat and 5% opacity (canonical, selected by ablation)
+    # Retired. Pruning ranks on the Speedy-Splat sensitivity score alone. This once
+    # blended in opacity at 1 - lambda_s; every run in the paper set it to 1.0, and at
+    # 1.0 the blend and its winsorisation cannot change the selected set, so both were
+    # removed. Kept as an accepted no-op so existing batch files still parse.
+    lambda_s = 1.0
 
     # --- ADP ablation switches (CVPR paper experiments E2/E9/E10) ---
     # fixed_keep_ratio > 0 disables quality calibration and uses this constant
     # keep ratio everywhere (pruning AND adaptive densification target). 0.0 = off.
     fixed_keep_ratio = 0.0
-    # Which training-quality signal drives calibration: 'fused' (0.5*SSIM + 0.5*PSNR,
-    # default), 'psnr', or 'ssim'.
+    # Legacy, consumed only by calibration_form='window'. The affine form reads PSNR
+    # alone; set rho_b to weight SSIM if you want it back.
     calibration_signal = 'fused'
+    # Legacy, consumed only by calibration_form='window'. Note the upper bound was
+    # binding on two benchmark scenes whose training PSNR reaches 35 dB, so the window
+    # was not the inert normalisation it was described as.
+    psnr_clip_lo = 15.0
+    psnr_clip_hi = 35.0
     # Which half of density control the calibrated ratio steers:
-    # 'full' (default), 'target_only' (adaptive densify target, constant 0.60 prune
-    # keep ratio), 'prune_only' (adaptive pruning, fixed densify target), or
+    # 'full' (default), 'target_only' (adaptive densify target, prune keep frozen at
+    # frozen_keep_ratio), 'prune_only' (adaptive pruning, densify target fixed at T), or
     # 'none' (ADP off entirely: no calibration, no score pruning -> LiteGS baseline).
     adp_components = 'full'
-    # Keep-ratio affine map rho = clip(lo + span*r, lo, lo+span)  (E8 ablation)
+    # The frozen prune keep ratio used by adp_components='target_only'. 0.60 was exactly
+    # (rho_lo + rho_hi)/2 under the window parameterisation; the affine form has no rho_lo
+    # or rho_hi, so it is orphaned and must be restated as the mean calibrated ratio of
+    # whatever configuration is being ablated (0.52 on the accepted stack).
+    frozen_keep_ratio = 0.60
+    # Legacy, consumed only by calibration_form='window'.
     rho_lo = 0.45
     rho_span = 0.30
+    # How rho is built from the two quality readings:
+    #   'window'  the historical route: window PSNR onto [0,1] through psnr_clip_*,
+    #             average it with 1-SSIM, then push the result through rho_lo/rho_span.
+    #   'affine'  the same function written out directly,
+    #                 rho = rho_a + rho_b*(1 - SSIM) + rho_c*PSNR
+    #             Composing the window, the 0.5/0.5 average and the affine map gives an
+    #             affine function of the two readings, so the clip bounds, the divisor
+    #             and the fusion weights are redundant with rho_lo/rho_span. Seven
+    #             constants become three, and A = rho_lo + 0.875*span, B = 0.5*span,
+    #             C = -0.025*span reproduces the shipped controller exactly (stage E34e).
+    calibration_form = 'affine'
+    rho_a = 0.7382   # = 1/s - C*P* with P* = 20 dB, i.e. RMSE 0.1
+    rho_b = 0.0      # SSIM does not enter the controller
+    rho_c = -0.0075
     # Calibration schedule: 'default' (3 fixed points + every hard prune),
-    # 'once' (only at soft_prune_from_epoch), 'every' (every epoch)  (E11 ablation)
-    calibration_schedule = 'default'
+    # 'once' (only at soft_prune_from_epoch), 'every' (every epoch)  (E11 ablation),
+    # 'every_densify' (every densification event + every hard prune), which needs no
+    # epoch arithmetic and so removes the W/3 fraction (stage E37).
+    calibration_schedule = 'every_densify'
     # Calibration mode (coarse-bin ablation, CVPR review pass): 'continuous' (default,
     # the affine map rho=lo+span*r) vs. 'coarse_bin' (quantize the complexity signal r
     # into coarse_bin_count equal bins and map each bin's midpoint through the SAME
@@ -135,6 +213,11 @@ class DensifyParams(ParamGroup):
     # the ablation tests whether continuous per-scene adaptivity beats a coarse split.
     calibration_mode = 'continuous'
     coarse_bin_count = 2
+    # Under calibration_form='affine' the coarse-bin control quantises the PSNR reading
+    # itself, so these bound the range it is binned over. Defaults span the training-view
+    # PSNRs the benchmark actually produces (23.7 to 35.1 dB) with a little headroom.
+    coarse_bin_psnr_lo = 20.0
+    coarse_bin_psnr_hi = 36.0
 
     # --- LP-3DGS port (paper experiment E28) ------------------------------------
     # Replaces our calibrated keep ratio with LP-3DGS's learned prune mask, so their

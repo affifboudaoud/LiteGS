@@ -117,15 +117,6 @@ class DensityControllerOfficial(DensityControllerBase):
         return
     
     @torch.no_grad()
-    def get_prune_mask(self,actived_opacity:torch.Tensor,actived_scale:torch.Tensor)->torch.Tensor:
-        transparent = (actived_opacity < self.min_opacity).squeeze()
-        invisible = StatisticsHelperInst.get_global_culling()
-        invisible.shape[0]
-        prune_mask=transparent
-        prune_mask[:invisible.shape[0]]|=invisible
-        return prune_mask
-
-    @torch.no_grad()
     def get_clone_mask(self,actived_scale:torch.Tensor)->torch.Tensor:
         mean2d_grads=StatisticsHelperInst.get_mean('mean2d_grad').squeeze()
         abnormal_mask = mean2d_grads >= self.grad_threshold
@@ -149,12 +140,14 @@ class DensityControllerOfficial(DensityControllerBase):
         iteration: int
     ) -> None:
         """
-        Called ~5 times throughout training (evenly spaced from just before pruning
-        starts to the final epoch). Each call overwrites keep_ratio with the current
-        PSNR/SSIM so that pruning and densification tighten automatically as quality
-        improves: high SSIM → small keep_ratio → prune more aggressively.
+        Set the keep ratio from achieved training-view quality.
 
-        PSNR is blended in as a secondary signal for robustness to outlier frames.
+        Fires on the schedule the trainer decides (calibration_schedule): by default the
+        start of the soft-pruning window, one third of the way through it, one epoch
+        before densification ends, and every hard-prune epoch after that, which works out
+        to 5 to 8 calls depending on how many hard prunes the scene's epoch budget
+        allows. Each call overwrites the keep ratio, so the controller tightens as
+        quality improves: high SSIM -> low keep ratio -> prune harder.
 
         Ablation switches (see DensifyParams):
           - fixed_keep_ratio > 0 bypasses the formula entirely and pins the keep
@@ -179,10 +172,48 @@ class DensityControllerOfficial(DensityControllerBase):
         # SSIM signal: already in [0,1]
         ssim_keep = 1.0 - float(train_ssim)
 
-        # PSNR signal: clip to [15, 35] — the realistic range after exactly 1 epoch
-        # of 3DGS training. Not scene-specific; just physically grounded.
-        psnr_norm = (max(15.0, min(35.0, float(train_psnr))) - 15.0) / 20.0
-        psnr_keep = 1.0 - psnr_norm   # high PSNR → simple → prune more → low keep
+        if getattr(self.densify_params, "calibration_form", "window") == "affine":
+            # rho straight from the two readings, with no window, no fusion weight and
+            # no separate affine map. See DensifyParams.calibration_form.
+            _psnr_used = float(train_psnr)
+            _mode = getattr(self.densify_params, "calibration_mode", "continuous")
+            if _mode == "coarse_bin":
+                # Two-level control: quantise the PSNR reading into coarse_bin_count bins
+                # spanning the range the controller actually sees, then map each bin's
+                # midpoint through the same affine map. This is the discretised version of
+                # the continuous rule, so it isolates whether per-scene adaptivity earns
+                # its keep over a hand-set indoor/outdoor step.
+                _blo = float(getattr(self.densify_params, "coarse_bin_psnr_lo", 20.0))
+                _bhi = float(getattr(self.densify_params, "coarse_bin_psnr_hi", 36.0))
+                _k = max(1, int(getattr(self.densify_params, "coarse_bin_count", 2)))
+                _u = min(1.0, max(0.0, (_psnr_used - _blo) / (_bhi - _blo)))
+                _b = min(_k - 1, int(_u * _k))
+                _psnr_used = _blo + (_bhi - _blo) * (_b + 0.5) / _k
+            elif _mode != "continuous":
+                raise ValueError(
+                    f"Unknown calibration_mode: {_mode!r} (expected 'continuous' or 'coarse_bin')")
+            self._calibrated_keep_ratio = float(
+                float(self.densify_params.rho_a)
+                + float(self.densify_params.rho_b) * ssim_keep
+                + float(self.densify_params.rho_c) * _psnr_used
+            )
+            self._calibrated = True
+            print(f"[ADP] calib iter={iteration}: keep_ratio={self._calibrated_keep_ratio:.3f} "
+                  f"(affine/{_mode}, psnr={train_psnr:.2f}->{_psnr_used:.2f}, ssim={train_ssim:.3f})")
+            wandb.log({
+                "score_mass/calibrated_keep_ratio": self._calibrated_keep_ratio,
+                "score_mass/calibration_psnr":      train_psnr,
+                "score_mass/calibration_ssim":      train_ssim,
+            }, iteration)
+            return
+
+        # PSNR signal, windowed onto [0,1]. The window width is the controller's only
+        # means of turning an absolute dB reading into a relative one, so it sets how
+        # far apart two scenes can land: narrower separates more, wider separates less.
+        _plo = float(getattr(self.densify_params, "psnr_clip_lo", 15.0))
+        _phi = float(getattr(self.densify_params, "psnr_clip_hi", 35.0))
+        psnr_norm = (max(_plo, min(_phi, float(train_psnr))) - _plo) / (_phi - _plo)
+        psnr_keep = 1.0 - psnr_norm   # high PSNR -> simple -> prune more -> low keep
 
         signal = getattr(self.densify_params, "calibration_signal", "fused")
         if signal == "fused":
@@ -195,29 +226,8 @@ class DensityControllerOfficial(DensityControllerBase):
             raise ValueError(f"Unknown calibration_signal: {signal!r} (expected 'fused', 'psnr', or 'ssim')")
 
 
-        # 4. Aggressive — keeps 15–85% (close to original behaviour) -> -1)
-        # self._calibrated_keep_ratio = float(max(0.15, min(0.85, 0.15 + 0.70 * raw)))
-
-        # 5. Very aggressive — original formula (current behaviour) -> 0)
-        # self._calibrated_keep_ratio = float(max(0.10, min(0.95, 0.10 + 0.85 * raw)))
-
-        # # 3. Balanced (your current starting point) — keeps 25–75% -> 1)
-        # self._calibrated_keep_ratio = float(max (0.25, min(0.75, 0.25 + 0.50 * raw)))
-        # # garden → 0.39
-
-        # # 2a. keeps 30–75% -> 2)
-        # self._calibrated_keep_ratio = float(max(0.30, min(0.75, 0.30 + 0.45 * raw)))
-        # # garden → 0.42
-
-        # # 1a. keeps 35–75% -> 3)
-        # self._calibrated_keep_ratio = float(max(0.35, min(0.75, 0.35 + 0.40 * raw)))
-        # # garden → 0.46
-
-        # # 1b. keeps 40–75% -> 4)
-        # self._calibrated_keep_ratio = float(max(0.40, min(0.75, 0.40 + 0.35 * raw)))
-        # # garden → 0.50
-
-        # # 1c. keeps 45–75% -> 5)  [now parameterized via rho_lo/rho_span (E8)]
+        # The affine map rho = lo + span * r. Candidate ranges are swept from the command
+        # line via --rho_lo / --rho_span (E8, E31), not by editing this function.
         _lo = float(getattr(self.densify_params, "rho_lo", 0.45))
         _span = float(getattr(self.densify_params, "rho_span", 0.30))
         # Coarse-bin ablation (CVPR review pass): quantize the complexity signal r into
@@ -236,13 +246,8 @@ class DensityControllerOfficial(DensityControllerBase):
             raw_used = raw
         else:
             raise ValueError(f"Unknown calibration_mode: {_mode!r} (expected 'continuous' or 'coarse_bin')")
-        self._calibrated_keep_ratio = float(max(_lo, min(_lo + _span, _lo + _span * raw_used)))
-        # # garden → 0.53
-
-        # # 1d. keeps 50–75% (very conservative) -> 6)
-        # self._calibrated_keep_ratio = float(max(0.50, min(0.75, 0.50 + 0.25 * raw)))
-        # # garden → 0.57
-
+        # Both complexity signals lie in [0,1], so r does too and the map needs no clip.
+        self._calibrated_keep_ratio = float(_lo + _span * raw_used)
 
         self._calibrated = True
 
@@ -260,32 +265,23 @@ class DensityControllerOfficial(DensityControllerBase):
         self,
         scores:     torch.Tensor,
         iteration:  int,
-        opacity:    torch.Tensor,
-        keep_ratio: float,              # ← now required; no longer reads mass_threshold
+        keep_ratio: float,
     ) -> torch.Tensor:
         """
-        Keeps the top-keep_ratio fraction of Gaussians by weighted score.
+        Keeps the top-keep_ratio fraction of Gaussians by sensitivity score.
+
+        The score was previously blended 95/5 with opacity, both winsorised to their
+        1st/99th percentiles first. That blend is gone: every run in the paper sets
+        lambda_s to 1, and at lambda_s = 1 the winsorisation cannot change which
+        primitives are selected. It is order preserving except on the saturated tails,
+        and the selection boundary sits at keep_ratio, which is 0.457 to 0.682 for soft
+        prunes and 0.823 to 0.950 for hard ones. All of that lies inside (0.01, 0.99),
+        so the ranking at the boundary is untouched and topk returns the same set.
         """
-        lambda_s = self.densify_params.lambda_s
-
-        # def _robust_minmax(t: torch.Tensor, lo: float = 0.01, hi: float = 0.99):
-        #     lo_v = torch.quantile(t, lo)
-        #     hi_v = torch.quantile(t, hi)
-        #     return (t.clamp(lo_v, hi_v) - lo_v) / (hi_v - lo_v + 1e-8)
-
-        def _robust_minmax(t: torch.Tensor, lo: float = 0.01, hi: float = 0.99) -> torch.Tensor:
-            # Single kernel call for both quantiles.
-            q = torch.quantile(t, torch.tensor([lo, hi], device=t.device, dtype=t.dtype))
-            lo_v, hi_v = q[0], q[1]
-            return (t.clamp(lo_v, hi_v) - lo_v) / (hi_v - lo_v + 1e-8)
-
-        weighted = (
-            lambda_s       * _robust_minmax(scores)
-            + (1 - lambda_s) * _robust_minmax(opacity.squeeze())
-        )
-
-        keep_count = max(1, int(keep_ratio * scores.shape[0]))
-        top_vals, top_idx = torch.topk(weighted, keep_count, largest=True, sorted=False)
+        # Bounded by the population, not by a tuned floor: you cannot keep more
+        # primitives than exist, and keeping none is not a state training survives.
+        keep_count = min(scores.shape[0], max(1, int(keep_ratio * scores.shape[0])))
+        top_vals, top_idx = torch.topk(scores, keep_count, largest=True, sorted=False)
 
         prune_mask = torch.ones(scores.shape[0], device=scores.device, dtype=torch.bool)
         prune_mask[top_idx] = False
@@ -300,6 +296,46 @@ class DensityControllerOfficial(DensityControllerBase):
 
         return prune_mask
     
+    def n_hard_prune_events(self) -> int:
+        """How many hard prunes the schedule will fire, given the epoch budget.
+
+        Only meaningful once the trainer has published total_epoch; before that the
+        controller cannot know, and 1 is the neutral answer (no k-normalisation).
+        """
+        total_epoch = getattr(self, "total_epoch", None)
+        if total_epoch is None:
+            return 1
+        dp = self.densify_params
+        return max(1, sum(
+            1 for e in range(dp.densify_until, total_epoch)
+            if (e - dp.densify_until) % dp.hard_prune_epoch_interval == 0
+        ))
+
+    def hard_prune_keep_ratio(self, rho: float) -> float:
+        """Keep fraction for a hard prune, from the calibrated soft-prune ratio.
+
+        'scale' is the original min(rho * s, 0.95). Its cap binds above rho = 0.95/s,
+        which on the benchmark falls inside the observed range of rho, so hard pruning
+        is markedly harsher on the scenes that sit below the crossing than on those
+        above it. 'complement' maps into [rho, 1) on its own and so needs no cap.
+        """
+        dp = self.densify_params
+        s = float(dp.hard_prune_strength)
+        if getattr(dp, "hard_prune_norm_k", False):
+            s = s * self.n_hard_prune_events()
+        form = getattr(dp, "hard_prune_form", "scale")
+        if form == "scale":
+            return float(min(rho * s, 0.95))
+        if form == "scale_nocap":
+            # The cap only exists because rho * s can exceed 1. Choosing s below
+            # 1/max(rho) makes it unreachable, so it can be dropped rather than tuned.
+            return float(rho * s)
+        if form == "complement":
+            return float(1.0 - (1.0 - rho) / s)
+        raise ValueError(
+            f"Unknown hard_prune_form: {form!r} "
+            "(expected 'scale', 'scale_nocap' or 'complement')")
+
     @torch.no_grad()
     def prune_speedysplat(
         self,
@@ -319,16 +355,11 @@ class DensityControllerOfficial(DensityControllerBase):
         components = getattr(self.densify_params, "adp_components", "full")
         if components not in ("full", "target_only", "prune_only", "none"):
             raise ValueError(f"Unknown adp_components: {components!r} (expected 'full', 'target_only', 'prune_only', or 'none')")
-        base_keep_ratio = 0.60 if components == "target_only" else self._calibrated_keep_ratio
+        base_keep_ratio = (float(getattr(self.densify_params, "frozen_keep_ratio", 0.60))
+                           if components == "target_only" else self._calibrated_keep_ratio)
 
-        # Hard prune: floor at 0.80 so each step removes at most 20% of Gaussians.
-        # _calibrated_keep_ratio floors at 0.25 for high-quality scenes, so without
-        # the 0.80 floor, strength=2.0 still only keeps 50% — too aggressive when
-        # compounding over multiple hard prune steps.
         if is_hard_prune:
-            keep_ratio = float(max(0.10, min(0.95,
-                base_keep_ratio * self.densify_params.hard_prune_strength
-            )))
+            keep_ratio = self.hard_prune_keep_ratio(base_keep_ratio)
         else:
             keep_ratio = base_keep_ratio
 
@@ -349,7 +380,6 @@ class DensityControllerOfficial(DensityControllerBase):
         prune_mask = self.get_prune_mask_score_mass(
             scores     = scores,
             iteration  = iteration,
-            opacity    = opacity[:, :scores.shape[0]],
             keep_ratio = keep_ratio,
         )
 
@@ -544,9 +574,9 @@ class DensityControllerTamingGS(DensityControllerOfficial):
         if getattr(self.densify_params, "adp_components", "full") == "prune_only":
             self._adaptive_target_primitives = int(self.target_points_num)
         else:
-            _MIN_TARGET = 600_000
+            t_min = float(getattr(self.densify_params, "t_min", 600_000))
             self._adaptive_target_primitives = int(
-                _MIN_TARGET + (self.target_points_num - _MIN_TARGET) * self._calibrated_keep_ratio
+                t_min + (self.target_points_num - t_min) * self._calibrated_keep_ratio
             )
         print(f"[ADP] calib iter={iteration}: adaptive_target={self._adaptive_target_primitives} "
               f"(original={self.target_points_num}, components={getattr(self.densify_params, 'adp_components', 'full')})")
@@ -554,23 +584,6 @@ class DensityControllerTamingGS(DensityControllerOfficial):
             "densify/adaptive_target_primitives": self._adaptive_target_primitives,
             "densify/original_target_primitives": self.target_points_num,
         }, iteration)
-    
-    @torch.no_grad()
-    def get_prune_mask(self,actived_opacity:torch.Tensor,actived_scale:torch.Tensor)->torch.Tensor:
-        if self.densify_params.prune_mode == 'weight': # LiteGS uses 'weight' as default
-            prune_mask=torch.zeros(actived_opacity.shape[1],device=actived_opacity.device).bool()
-
-            result=StatisticsHelperInst.get_mean('fragment_weight')
-            if result is None:
-                return super(DensityControllerTamingGS,self).get_prune_mask(actived_opacity,actived_scale)
-            frag_weight,frag_count=result
-            weight_sum=(frag_weight*frag_count).nan_to_num(0).squeeze()
-            invisible = weight_sum==0 # TODO: Change this back?? weight_sum<(weight_sum[weight_sum!=0].quantile(0.05)) 
-            prune_mask[:invisible.shape[0]]|=invisible
-        elif self.densify_params.prune_mode == 'threshold':
-            prune_mask=super(DensityControllerTamingGS,self).get_prune_mask(actived_opacity,actived_scale)
-        
-        return prune_mask
     
     def get_score(self,xyz,scale,rot,sh_0,sh_rest,opacity)->torch.Tensor:
         var,frag_count=StatisticsHelperInst.get_var('fragment_err')
@@ -598,8 +611,6 @@ class DensityControllerTamingGS(DensityControllerOfficial):
             + self.init_points_num
         )
         budget = min(max(int(cur_target_count - xyz.shape[-1]), 1), xyz.shape[-1])
-        if budget < 1:
-            return
 
         score=self.get_score(xyz,scale,rot,sh_0,sh_rest,opacity)
         densify_index = torch.multinomial(score, budget, replacement=False)

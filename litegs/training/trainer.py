@@ -118,9 +118,34 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
 
     #init
     total_epoch=int(op.iterations/len(trainingset))
+    # The control points below are epoch numbers fit on 125-311 view scenes. The epoch
+    # budget is iterations//views, so on a scene with thousands of views they fall outside
+    # it and the controller goes inert without erroring. schedule_mode='fraction' reads
+    # them as positions in a schedule_ref_epochs-long reference schedule and rescales.
+    # 'absolute' is the default and leaves every published run bit-identical.
+    if getattr(dp,'schedule_mode','absolute')=='fraction':
+        _ref=float(getattr(dp,'schedule_ref_epochs',150))
+        _s=total_epoch/_ref
+        _scale=lambda v,lo:max(lo,int(round(v*_s)))
+        dp.opacity_reset_interval=_scale(dp.opacity_reset_interval,1)
+        dp.densify_from        =_scale(dp.densify_from,1)
+        dp.soft_prune_from_epoch=_scale(dp.soft_prune_from_epoch,dp.densify_from+1)
+        dp.soft_prune_epoch_interval=_scale(dp.soft_prune_epoch_interval,1)
+        dp.hard_prune_epoch_interval=_scale(dp.hard_prune_epoch_interval,1)
+        if dp.densify_until>0:
+            dp.densify_until=_scale(dp.densify_until,dp.soft_prune_from_epoch+1)
+        print(f"[schedule] fraction mode: total_epoch={total_epoch} ref={_ref:.0f} "
+              f"scale={_s:.3f} -> densify_from={dp.densify_from} "
+              f"soft_prune_from={dp.soft_prune_from_epoch} "
+              f"soft_interval={dp.soft_prune_epoch_interval} "
+              f"hard_interval={dp.hard_prune_epoch_interval} "
+              f"opacity_reset_interval={dp.opacity_reset_interval}")
     if dp.densify_until<0:
         dp.densify_until=int(total_epoch*0.8/dp.opacity_reset_interval)*dp.opacity_reset_interval+1
     density_controller=densify.DensityControllerTamingGS(norm_radius,dp,pp.cluster_size>0,init_points_num)
+    # The controller needs the epoch budget to count how many hard prunes the schedule
+    # will fire (hard_prune_norm_k).
+    density_controller.total_epoch=total_epoch
     # E28: LP-3DGS's learned prune mask, for comparing their adaptation with ours on the
     # same substrate. Inert unless dp.lp3dgs_mask is set (see training/lp3dgs_mask.py).
     lp_mask_ctrl=lp3dgs_mask.LPMaskController(dp,op,density_controller,op.iterations,len(trainingset),pp)
@@ -195,6 +220,12 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                 _should_calibrate = (not _adp_off) and epoch == dp.soft_prune_from_epoch
             elif _cal_sched == "every":
                 _should_calibrate = not _adp_off
+            elif _cal_sched == "every_densify":
+                # Calibrate whenever the controller acts, so the schedule carries no
+                # epoch numbers of its own. The metrics are already computed for the loss.
+                _should_calibrate = (not _adp_off) and (
+                    (epoch >= dp.densify_from and epoch < dp.densify_until and
+                     epoch % dp.densification_interval == 0) or hard_prune_bool)
             else:
                 _should_calibrate = (not _adp_off) and ((epoch in _fixed_calibration_epochs) or hard_prune_bool)
 
