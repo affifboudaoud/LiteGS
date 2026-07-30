@@ -731,7 +731,16 @@ class Binning(BaseWrapper):
         prefix_sum=depth_sorted_allocate_size.cumsum(1,dtype=torch.int32)#start index of points
         total_tiles_num_batch=prefix_sum[:,-1]
         total_allocate_size=total_tiles_num_batch.max().cpu()
-        
+        # A view whose frustum contains no primitive allocates nothing, and both
+        # create_table and tileRange size their grid as ceil(table_length/threads), so a
+        # zero-length table launches a zero-dimension grid and CUDA rejects it with
+        # 'invalid configuration argument'. The benchmark scenes never hit this because
+        # every view sees geometry; a large aerial capture has views that look past the
+        # edge of the reconstruction, and one such view kills the run on its first epoch.
+        # A one-entry table is the empty result: create_table zero-fills tile ids and
+        # tile id 0 is the invalid marker, so the raster finds nothing in every tile.
+        total_allocate_size=torch.clamp_min(total_allocate_size,1)
+
         # allocate table and fill it (Table: tile_id-uint16,point_id-uint16)
         my_table=litegs_fused.create_table(ndc,inv_cov2d,opacity,prefix_sum,depth_sorted_index,
                                                 int(total_allocate_size),img_pixel_shape[0],img_pixel_shape[1],tile_size[0],tile_size[1])

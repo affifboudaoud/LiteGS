@@ -84,6 +84,11 @@ class ImageFrame:
     def load_image(self,downsample:int=-1):
         if self.image.get(downsample,None) is None:
             image:PIL.Image.Image=PIL.Image.open(self.img_source)
+            # Rendered datasets (MatrixCity ships RGBA PNGs) would otherwise reach the
+            # loss as 4-channel tensors against a 3-channel render and fail on a size
+            # mismatch. Nothing downstream reads alpha, and this is a no-op on RGB/JPEG.
+            if image.mode != "RGB":
+                image = image.convert("RGB")
 
             orig_w, orig_h = image.size
             if downsample in [1, 2, 4, 8]:
