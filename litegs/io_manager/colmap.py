@@ -327,7 +327,15 @@ def load_pointcloud(path:str):
             xyz, rgb, _ = __read_points3D_binary(bin_path)
         except:
             xyz, rgb, _ = __read_points3D_text(txt_path)
-        __storePly(ply_path, xyz, rgb)
+        # Write then rename, because the drivers put several runs of the same scene on the
+        # node's GPUs at once. On a scene whose cache is cold they all miss this branch
+        # together, and a reader that opens the file mid-write dies with
+        # "PlyElementParseError: row 0: property 'x': early end-of-file". rename(2) within
+        # a directory is atomic, so a concurrent reader sees either no file or a complete
+        # one. The pid suffix keeps two writers from sharing a temp path.
+        tmp_path = f"{ply_path}.tmp{os.getpid()}"
+        __storePly(tmp_path, xyz, rgb)
+        os.replace(tmp_path, ply_path)
 
     return __fetchPly(ply_path)
 

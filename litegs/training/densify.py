@@ -113,6 +113,9 @@ class DensityControllerOfficial(DensityControllerBase):
         self.screen_extent=screen_extent
         self.max_screen_size=densify_params.screen_size_threshold
         self.init_points_num=init_points_num
+        # Quality anchor latched from the scene itself under pstar_mode='scene_first';
+        # stays None in the default 'absolute' mode. See calibrate_ADP_from_quality.
+        self._pstar_scene=None
         super(DensityControllerOfficial,self).__init__(densify_params,bCluster)
         return
     
@@ -192,14 +195,40 @@ class DensityControllerOfficial(DensityControllerBase):
             elif _mode != "continuous":
                 raise ValueError(
                     f"Unknown calibration_mode: {_mode!r} (expected 'continuous' or 'coarse_bin')")
+            # Where the affine map is anchored. Writing it as rho = 1/s + C*(P - P*), the
+            # intercept rho_a is 1/s - C*P*, so P* is the quality at which rho*s = 1 and a
+            # scene stops being pruned after densification.
+            #   'absolute'    P* is the constant baked into rho_a. One dB level has to
+            #                 serve every scene, and the benchmark scenes train anywhere
+            #                 from 23.3 to 36.6 dB, so any choice exempts some of them
+            #                 from pruning entirely and starves the rest.
+            #   'scene_first' P* is the scene's own first calibration reading. rho*s = 1
+            #                 there by construction, so pruning engages only as a scene
+            #                 improves on where it started. Absolute difficulty drops out
+            #                 and rho_a is unused, which removes a constant rather than
+            #                 retuning one.
+            _pmode = getattr(self.densify_params, "pstar_mode", "absolute")
+            if _pmode == "scene_first":
+                if self._pstar_scene is None:
+                    self._pstar_scene = _psnr_used
+                _rho_a_eff = (1.0 / float(self.densify_params.hard_prune_strength)
+                              - float(self.densify_params.rho_c) * self._pstar_scene)
+            elif _pmode == "absolute":
+                _rho_a_eff = float(self.densify_params.rho_a)
+            else:
+                raise ValueError(
+                    f"Unknown pstar_mode: {_pmode!r} (expected 'absolute' or 'scene_first')")
             self._calibrated_keep_ratio = float(
-                float(self.densify_params.rho_a)
+                _rho_a_eff
                 + float(self.densify_params.rho_b) * ssim_keep
                 + float(self.densify_params.rho_c) * _psnr_used
             )
             self._calibrated = True
+            _pstar_txt = (f"P*={self._pstar_scene:.2f}(scene)" if _pmode == "scene_first"
+                          else "P*=abs")
             print(f"[ADP] calib iter={iteration}: keep_ratio={self._calibrated_keep_ratio:.3f} "
-                  f"(affine/{_mode}, psnr={train_psnr:.2f}->{_psnr_used:.2f}, ssim={train_ssim:.3f})")
+                  f"(affine/{_mode}, {_pstar_txt}, rho_a={_rho_a_eff:.4f}, "
+                  f"psnr={train_psnr:.2f}->{_psnr_used:.2f}, ssim={train_ssim:.3f})")
             wandb.log({
                 "score_mass/calibrated_keep_ratio": self._calibrated_keep_ratio,
                 "score_mass/calibration_psnr":      train_psnr,

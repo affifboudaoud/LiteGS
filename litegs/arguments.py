@@ -198,6 +198,15 @@ class DensifyParams(ParamGroup):
     #             constants become three, and A = rho_lo + 0.875*span, B = 0.5*span,
     #             C = -0.025*span reproduces the shipped controller exactly (stage E34e).
     calibration_form = 'affine'
+    # Where the affine map is anchored, i.e. the quality P* at which rho*s = 1 and a scene
+    # stops being pruned after densification.
+    #   'absolute'    P* is the constant baked into rho_a below.
+    #   'scene_first' P* is the scene's own first calibration reading; rho_a is then
+    #                 derived as 1/s - rho_c*P*_scene and the value below is unused.
+    # The benchmark scenes train from 23.3 to 36.6 dB, so no single absolute P* can avoid
+    # both exempting the low scenes from pruning and starving the high ones. 'scene_first'
+    # sidesteps that by measuring each scene against itself.
+    pstar_mode = 'absolute'
     rho_a = 0.7382   # = 1/s - C*P* with P* = 20 dB, i.e. RMSE 0.1
     rho_b = 0.0      # SSIM does not enter the controller
     rho_c = -0.0075
