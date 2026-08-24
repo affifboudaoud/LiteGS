@@ -4,8 +4,8 @@
 #SBATCH --partition=normal
 #SBATCH --nodes=1
 #SBATCH -t 02:00:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/mo_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/mo_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/mo_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/mo_%j.err
 #
 # Recover metrics for ControlGS sweep runs that trained but never got evaluated: the
 # stage-2 jobs hit their walltime during the render/metrics phase, so the point clouds
@@ -18,14 +18,14 @@
 #
 # Usage: sbatch run_metrics_only.sh            (scans output/ for gaps)
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs
 CODE=$SS_ROOT/code
 OUT=$SS_ROOT/output
 LOG=$SS_ROOT/logs
 source "$SS_ROOT/env.sh"
 cd "$CODE"
 echo "===== metrics-only recovery | $(hostname) | $(date) ====="
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py controlgs || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py controlgs || exit 1
 
 # Collect run dirs that have a trained point cloud but no results.json.
 mapfile -t TODO < <(

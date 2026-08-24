@@ -1,4 +1,4 @@
 bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|matched|--max_n_gaussian 696320
-truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian/scenes/truck|images|matched|--max_n_gaussian 1081984
-train|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian/scenes/train|images|matched|--max_n_gaussian 1179264
+truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian/scenes/truck|images|matched|--max_n_gaussian 1081984
+train|/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian/scenes/train|images|matched|--max_n_gaussian 1179264
 drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|matched|--max_n_gaussian 639872

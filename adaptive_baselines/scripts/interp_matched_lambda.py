@@ -28,9 +28,9 @@ import math
 import os
 import re
 
-ROOT = "/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs"
+ROOT = "/capstor/scratch/cscs/aboudaou/workspace/adakeep"
 OUT = f"{ROOT}/controlgs/output"
-ADAKEEP = f"{ROOT}/cvpr2027_adp/results/E1_lambda1.csv"
+ADAKEEP = f"{ROOT}/paper/results/E1_lambda1.csv"
 DATA = "/capstor/scratch/cscs/aboudaou/data"
 
 M360_OUTDOOR = ["bicycle", "flowers", "garden", "stump", "treehill"]

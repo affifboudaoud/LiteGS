@@ -4,8 +4,8 @@
 #SBATCH --partition=normal
 #SBATCH --nodes=1
 #SBATCH -t 02:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/e22_%x_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/e22_%x_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/e22_%x_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/e22_%x_%j.err
 #
 # E22 -- ControlGS (arXiv:2505.10473) re-run on GH200 under OUR protocol.
 #   knob: --lambda_opacity (paper's documented range [1e-7, 1e-6], default 3e-7)
@@ -23,7 +23,7 @@
 # (train.py:365), which would write ~10 full point clouds per run. We only need the
 # final one, which train.py:293 always writes at opt.iterations.
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs
 CODE=$SS_ROOT/code
 OUT=$SS_ROOT/output
 LOG=$SS_ROOT/logs
@@ -36,7 +36,7 @@ cd "$CODE"
 echo "===== node $(hostname) | batch=$BATCH | $(date) ====="
 
 # V0: extensions must import AND resolve inside THIS baseline's env, not a sibling's.
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py controlgs || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py controlgs || exit 1
 
 mapfile -t SCENES < <(grep -vE '^\s*$|^#' "$BATCH")
 i=0; MODELPATHS=()

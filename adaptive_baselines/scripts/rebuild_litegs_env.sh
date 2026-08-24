@@ -12,7 +12,7 @@
 # LiteGS needs three custom extensions (CLAUDE.md): simple-knn, fused_ssim and its own
 # CUDA rasterizer gaussian_raster (installs as litegs_fused).
 set -o pipefail
-ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs
+ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep
 ENVS=/capstor/scratch/cscs/aboudaou/envs
 SRC=$ENVS/speedysplat
 DST=$ENVS/litegs

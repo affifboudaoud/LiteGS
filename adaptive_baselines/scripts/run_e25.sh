@@ -4,8 +4,8 @@
 #SBATCH --partition=normal
 #SBATCH --nodes=1
 #SBATCH -t 01:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs/logs/e25_%x_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs/logs/e25_%x_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/lp3dgs/logs/e25_%x_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/lp3dgs/logs/e25_%x_%j.err
 #
 # E25 -- LP-3DGS (NeurIPS'24) re-run on GH200 under OUR protocol.
 #
@@ -28,7 +28,7 @@
 # node with no outbound network. WANDB_MODE=offline is required, matching the repro
 # convention used elsewhere in this workspace.
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/lp3dgs
 CODE=$SS_ROOT/code
 OUT=$SS_ROOT/output
 LOG=$SS_ROOT/logs
@@ -43,7 +43,7 @@ mkdir -p "$WANDB_DIR"
 cd "$CODE"
 echo "===== node $(hostname) | batch=$BATCH | $(date) ====="
 
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py lp3dgs || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py lp3dgs || exit 1
 
 mapfile -t SCENES < <(grep -vE '^\s*$|^#' "$BATCH")
 i=0; MODELPATHS=()

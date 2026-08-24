@@ -26,8 +26,8 @@ import os
 import re
 import sys
 
-ROOT = "/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs"
-RESULTS = f"{ROOT}/cvpr2027_adp/results"
+ROOT = "/capstor/scratch/cscs/aboudaou/workspace/adakeep"
+RESULTS = f"{ROOT}/paper/results"
 ADAKEEP_CSV = f"{RESULTS}/E1_lambda1.csv"
 
 DATASET = {

@@ -1,4 +1,4 @@
 garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|repro_auto|
 room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|repro_auto|
-truck|/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian/scenes/truck|images|repro_auto|
+truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian/scenes/truck|images|repro_auto|
 drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|repro_auto|

@@ -4,8 +4,8 @@
 #SBATCH --partition=normal
 #SBATCH --nodes=1
 #SBATCH -t 01:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian/logs/e26_%x_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian/logs/e26_%x_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian/logs/e26_%x_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian/logs/e26_%x_%j.err
 #
 # E26 -- DashGaussian (CVPR'25 highlight) re-run on GH200 under OUR protocol.
 #
@@ -24,7 +24,7 @@
 # Batch line:  name|source_path|image_folder|variant|extra_flags
 # Output: output/<name>_<variant>_0
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/dashgaussian
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/dashgaussian
 CODE=$SS_ROOT/code
 OUT=$SS_ROOT/output
 LOG=$SS_ROOT/logs
@@ -36,7 +36,7 @@ source "$SS_ROOT/env.sh"
 cd "$CODE"
 echo "===== node $(hostname) | batch=$BATCH | $(date) ====="
 
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py dashgaussian || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py dashgaussian || exit 1
 
 mapfile -t SCENES < <(grep -vE '^\s*$|^#' "$BATCH")
 i=0; MODELPATHS=()

@@ -4,8 +4,8 @@
 #SBATCH --partition=debug
 #SBATCH --nodes=1
 #SBATCH -t 00:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/v1s_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs/logs/v1s_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/v1s_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs/logs/v1s_%j.err
 #
 # V1 (per scene): evaluate ControlGS's OWN RELEASED Zenodo checkpoints through our
 # eval, to separate two explanations for our low Stage-0 ControlGS numbers on the
@@ -21,7 +21,7 @@
 #
 # Usage: sbatch run_v1_scene.sh <scene> <images_dir> [source_path]
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/controlgs
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/controlgs
 CKPT=$SS_ROOT/zenodo_ckpt
 CODE=$SS_ROOT/code
 LOG=$SS_ROOT/logs
@@ -33,7 +33,7 @@ mkdir -p "$OUT" "$LOG"
 source "$SS_ROOT/env.sh"
 cd "$CODE"
 echo "===== V1 $SCENE checkpoint eval | $(hostname) | $(date) ====="
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py controlgs || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py controlgs || exit 1
 
 ITER=30000
 # cfg_args must come from a REAL ControlGS run: ModelParams carries fields a

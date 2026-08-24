@@ -4,8 +4,8 @@
 #SBATCH --partition=debug
 #SBATCH --nodes=1
 #SBATCH -t 00:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/repro/logs/e28_%x_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/repro/logs/e28_%x_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/_all_logs/e28_%x_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/_all_logs/e28_%x_%j.err
 #
 # Partition: debug by default. Measured runtime for a 1-4 scene batch is 7-13 min, well
 # inside the 30 min cap, and debug usually has free nodes when normal is fully
@@ -17,10 +17,10 @@
 # ours are measured on the same substrate (see LiteGS_forked/litegs/training/lp3dgs_mask.py).
 # Batch line: name|source|images|variant|extra_flags
 set -o pipefail
-ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs
+ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep
 CODE=$ROOT/LiteGS_forked
-OUT=$ROOT/repro/output/e28
-LOG=$ROOT/repro/logs
+OUT=$ROOT/experiments/03_baseline_methods/output/e28
+LOG=$ROOT/experiments/_all_logs
 mkdir -p "$OUT" "$LOG"
 BATCH="${1:?usage: sbatch run_e28.sh <batchfile>}"; BATCH=$(readlink -f "$BATCH")
 source "$CODE/env_litegs.sh"

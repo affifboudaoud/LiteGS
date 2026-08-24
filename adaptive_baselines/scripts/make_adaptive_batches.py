@@ -21,7 +21,7 @@ Stages:
 """
 import pathlib
 
-ROOT = pathlib.Path("/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs")
+ROOT = pathlib.Path("/capstor/scratch/cscs/aboudaou/workspace/adakeep")
 DATA = pathlib.Path("/capstor/scratch/cscs/aboudaou/data")
 GPUS_PER_NODE = 4
 

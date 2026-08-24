@@ -19,7 +19,7 @@
 # reference unbound vars like ZSH_VERSION, which under -u aborts the script the moment
 # env.sh sources conda.
 set -o pipefail
-ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs
+ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep
 ENVS=/capstor/scratch/cscs/aboudaou/envs
 SRC_ENV=$ENVS/speedysplat
 source /users/aboudaou/miniconda3/etc/profile.d/conda.sh

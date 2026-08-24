@@ -4,7 +4,7 @@
 # requirements of each repo's train.py, so a missing one aborts before any GPU work.
 # Idempotent. Run on the login node.
 set -o pipefail
-ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs
+ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep
 
 declare -A DEPS=(
   [controlgs]="matplotlib scipy opencv-python-headless joblib open3d"  # train.py plotting + its environment.yml pip deps

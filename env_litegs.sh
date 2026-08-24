@@ -14,7 +14,7 @@
 #     old for nvcc)
 # The "cross-compiler package contains no program ...-ar / -cpp" warnings on activation
 # are pre-existing and harmless; only gcc/g++ were ever installed.
-LITEGS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/LiteGS_forked
+LITEGS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/method/litegs
 LITEGS_ENV=/capstor/scratch/cscs/aboudaou/envs/litegs
 
 source /users/aboudaou/miniconda3/etc/profile.d/conda.sh

@@ -23,7 +23,7 @@
 # This is a modification to a competitor's method and must be disclosed in the paper.
 # Idempotent: re-running is a no-op.
 set -o pipefail
-ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/lp3dgs
+ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/lp3dgs
 F=$ROOT/code/submodules/diff-gaussian-rasterization/cuda_rasterizer/forward.cu
 UPSTREAM=/tmp/lp3dgs_full          # full clone used to recover the deleted block
 GOOD=a0980b8                        # parent of the breaking commit 0e97321

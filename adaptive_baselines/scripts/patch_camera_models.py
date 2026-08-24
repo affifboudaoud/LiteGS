@@ -17,7 +17,7 @@ import pathlib
 import shutil
 import sys
 
-ROOT = pathlib.Path("/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs")
+ROOT = pathlib.Path("/capstor/scratch/cscs/aboudaou/workspace/adakeep")
 REPOS = ["controlgs", "taming3dgs", "lp3dgs", "dashgaussian"]
 
 STOCK = '''        if intr.model=="SIMPLE_PINHOLE":

@@ -4,8 +4,8 @@
 #SBATCH --partition=normal
 #SBATCH --nodes=1
 #SBATCH -t 01:30:00
-#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/taming3dgs/logs/e24_%x_%j.out
-#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/taming3dgs/logs/e24_%x_%j.err
+#SBATCH -o /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/taming3dgs/logs/e24_%x_%j.out
+#SBATCH -e /capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/taming3dgs/logs/e24_%x_%j.err
 #
 # E24 -- Taming-3DGS (SIGGRAPH Asia'24) re-run on GH200 under OUR protocol.
 #   knob: --budget with --mode final_count (exact primitive count by construction),
@@ -23,7 +23,7 @@
 # We keep --sh_lower and the default --optimizer_type since those are the flags behind
 # the published numbers; mixing them would invalidate the reproduction gate.
 set -o pipefail
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/taming3dgs
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/taming3dgs
 CODE=$SS_ROOT/code
 OUT=$SS_ROOT/output
 LOG=$SS_ROOT/logs
@@ -35,7 +35,7 @@ source "$SS_ROOT/env.sh"
 cd "$CODE"
 echo "===== node $(hostname) | batch=$BATCH | $(date) ====="
 
-python /capstor/scratch/cscs/aboudaou/workspace/jiayi_3dgs/v0_check.py taming3dgs || exit 1
+python /capstor/scratch/cscs/aboudaou/workspace/adakeep/v0_check.py taming3dgs || exit 1
 
 mapfile -t SCENES < <(grep -vE '^\s*$|^#' "$BATCH")
 i=0; MODELPATHS=()
