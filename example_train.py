@@ -1,6 +1,9 @@
 from argparse import ArgumentParser, Namespace
 import torch
 import sys
+import os
+
+import wandb
 
 import litegs
 import litegs.config
@@ -23,5 +26,7 @@ if __name__ == "__main__":
     pp=litegs.arguments.PipelineParams.extract(args)
     dp=litegs.arguments.DensifyParams.extract(args)
 
+    wandb.init(project="litegs-up-adakeep", config={**vars(lp),**vars(op),**vars(pp),**vars(dp)},
+               dir=os.environ.get("LITEGS_WANDB_DIR", "/capstor/scratch/cscs/aboudaou/LiteGS_wandb"))
 
     litegs.training.start(lp,op,pp,dp,args.test_epochs,args.save_epochs,args.checkpoint_epochs,args.start_checkpoint)

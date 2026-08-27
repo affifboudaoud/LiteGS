@@ -30,6 +30,9 @@ class ParamGroup:
             else:
                 if t == bool:
                     group.add_argument("--" + key, default=value, action="store_true")
+                    # store_true alone cannot express "off" for a True-default
+                    # flag; same dest, so extract() picks it up unchanged.
+                    group.add_argument("--no_" + key, dest=key, action="store_false")
                 else:
                     group.add_argument("--" + key, default=value, type=t)
         return
@@ -100,7 +103,37 @@ class DensifyParams(ParamGroup):
     opacity_reset_mode='decay'#'decay','reset'
     prune_mode='weight'#'weight','threshold'
     target_primitives=1000000
-    
+
+    # --- AdaKeep (port of the method only; ablation switches were not carried).
+    # adp_components: 'full' = AdaKeep, 'none' = upstream LiteGS baseline on this
+    # exact substrate (with weight_prune on, step() is upstream's verbatim).
+    adp_components = 'full'
+    soft_prune_from_epoch = 13
+    soft_prune_epoch_interval = 5
+    hard_prune = True
+    hard_prune_epoch_interval = 12
+    hard_prune_strength = 1.7   # rho_hard = rho * s ('scale_nocap', the only form here)
+    hard_prune_form = 'scale_nocap'
+    # Affine calibration rho = rho_a + rho_b*(1 - SSIM) + rho_c*PSNR, recomputed
+    # on every densification and hard-prune epoch ('every_densify').
+    calibration_form = 'affine'
+    calibration_schedule = 'every_densify'
+    rho_a = 0.7382
+    rho_b = 0.0
+    rho_c = -0.0075
+    pstar_mode = 'absolute'     # parse-compat; only 'absolute' is implemented
+    lambda_s = 1.0              # retired no-op, kept so official batch lines parse
+    # Adaptive densification target T_adapt = t_min + (T - t_min) * rho.
+    t_min = 0
+    # Upstream's zero-weight prune (removes primitives that touched no pixel,
+    # each densification interval). True reproduces upstream substrate behavior
+    # exactly in the 'none' arm; whether AdaKeep keeps it is settled by A/B
+    # (campaign 22) via --no_weight_prune.
+    weight_prune = True
+    # Campaign 18's growth correction, re-implemented from its README: on epochs
+    # a soft prune follows, the growth budget aims at ramp - rho*N.
+    prune_aware_growth = False
+
 
 
     #discard
