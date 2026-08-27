@@ -94,9 +94,15 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
     if dp.densify_until<0:
         dp.densify_until=int(total_epoch*0.8/dp.opacity_reset_interval)*dp.opacity_reset_interval+1
     density_controller=densify.DensityControllerTamingGS(norm_radius,dp,pp.cluster_size>0,init_points_num)
-    StatisticsHelperInst.reset(xyz.shape[-2],xyz.shape[-1],density_controller.is_densify_actived)
+    StatisticsHelperInst.reset(xyz.shape[-2],xyz.shape[-1],density_controller.is_stats_needed)
     progress_bar = tqdm(range(start_epoch, total_epoch), desc="Training progress")
     progress_bar.update(0)
+
+    # Train-view quality for the ADP calibration, accumulated as GPU scalars and
+    # read once per calibration epoch.
+    _epoch_train_psnr_sum = torch.zeros((), device='cuda')
+    _epoch_train_ssim_sum = torch.zeros((), device='cuda')
+    _epoch_train_n        = 0
 
     for epoch in range(start_epoch,total_epoch):
 
@@ -106,6 +112,31 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                 cluster_origin,cluster_extend=scene.cluster.get_cluster_AABB(xyz,scale.exp(),torch.nn.functional.normalize(rot,dim=0))
             if actived_sh_degree<lp.sh_degree:
                 actived_sh_degree=min(int(epoch/5),lp.sh_degree)
+
+            # ADP predicates for this epoch. Soft prunes fire on densify epochs
+            # inside the soft-prune window; hard prunes after densification.
+            _adp_on = dp.adp_components == 'full'
+            soft_prune_bool = _adp_on and (
+                epoch >= dp.densify_from and epoch < dp.densify_until and
+                epoch % dp.densification_interval == 0 and
+                epoch >= dp.soft_prune_from_epoch and epoch % dp.soft_prune_epoch_interval == 0
+            )
+            hard_prune_bool = _adp_on and (
+                dp.hard_prune and epoch >= dp.densify_until and
+                (epoch - dp.densify_until) % dp.hard_prune_epoch_interval == 0
+            )
+            prune_bool = soft_prune_bool or hard_prune_bool
+            if dp.calibration_schedule != 'every_densify':
+                raise ValueError(f"only calibration_schedule='every_densify' is implemented (got {dp.calibration_schedule!r})")
+            _should_calibrate = _adp_on and (
+                (epoch >= dp.densify_from and epoch < dp.densify_until and
+                 epoch % dp.densification_interval == 0) or hard_prune_bool)
+
+            scores = torch.zeros(opacity.numel(), device=opacity.device, dtype=opacity.dtype) if prune_bool else None
+            if prune_bool:
+                utils.wrapper.PruningScoreSink.arm(scores, pp.cluster_size)
+            else:
+                utils.wrapper.PruningScoreSink.disarm()
         torch.cuda.synchronize()
         with StatisticsHelperInst.try_start(epoch):
             for view_matrix,proj_matrix,frustumplane,gt_image,idx_tensor in train_loader:
@@ -162,6 +193,29 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                     # proj_opt.zero_grad()
                 schedular.step()
 
+                if _should_calibrate:
+                    with torch.no_grad():
+                        # PSNR on the clamped render, without leaving the device.
+                        # SSIM only when the calibration actually reads it
+                        # (official config has rho_b = 0), since upstream's fused
+                        # L1+SSIM loss does not expose the SSIM value.
+                        _mse = (img.detach().clamp(0.0, 1.0) - gt_image).square().mean()
+                        _epoch_train_psnr_sum += -10.0 * _mse.log10()
+                        if dp.rho_b != 0.0:
+                            _epoch_train_ssim_sum += fused_ssim.fused_ssim(
+                                img.detach(), gt_image, train=False)
+                        _epoch_train_n += 1
+
+        if _should_calibrate and _epoch_train_n > 0:
+            density_controller.calibrate_ADP_from_quality(
+                (_epoch_train_psnr_sum / _epoch_train_n).item(),
+                (_epoch_train_ssim_sum / _epoch_train_n).item(),
+                epoch,
+            )
+            _epoch_train_psnr_sum = torch.zeros((), device='cuda')
+            _epoch_train_ssim_sum = torch.zeros((), device='cuda')
+            _epoch_train_n        = 0
+
         if epoch in test_epochs:
             with torch.no_grad():
                 _cluster_origin=None
@@ -191,15 +245,35 @@ def start(lp:arguments.ModelParams,op:arguments.OptimizationParams,pp:arguments.
                                 extr=extr+delta
                             view_matrix,proj_matrix,viewproj_matrix,frustumplane=utils.wrapper.CreateViewProj.apply(extr,intr,gt_image.shape[2],gt_image.shape[3],0.01,5000)
 
-                        #cluster culling
-                        visible_chunkid,culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity=render.render_preprocess(cluster_origin,cluster_extend,frustumplane,view_matrix,xyz,scale,rot,sh_0,sh_rest,opacity,op,pp,actived_sh_degree)
-                        img,transmitance,depth,normal,primitive_visible=render.render(view_matrix,proj_matrix,culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity,
-                                                                    actived_sh_degree,gt_image.shape[2:],pp)
+                        #cluster culling (same call shape as example_metrics.py; the
+                        #block upstream shipped here predated the feedback-buffer API
+                        #and raised TypeError on any --test_epochs run)
+                        (
+                            visible_chunkid,visible_chunks_num,
+                            culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity
+                        )=render.render_preprocess(
+                            _cluster_origin,_cluster_extend,frustumplane,view_matrix,
+                            xyz,scale,rot,sh_0,sh_rest,opacity,
+                            None,None,pp,actived_sh_degree
+                        )
+                        img,transmitance,depth,normal,primitive_visible=render.render(
+                            view_matrix,proj_matrix,
+                            culled_xyz,culled_scale,culled_rot,culled_color,culled_opacity,
+                            None,None,None,
+                            actived_sh_degree,gt_image.shape[2:],pp
+                        )
                         psnr_list.append(psnr_metrics(img,gt_image).unsqueeze(0))
-                    tqdm.write("\n[EPOCH {}] {} Evaluating: PSNR {}".format(epoch,name,torch.concat(psnr_list,dim=0).mean()))
+                    tqdm.write("\n[EPOCH {}] {} Evaluating: PSNR {} with xyz.shape {}".format(epoch,name,torch.concat(psnr_list,dim=0).mean(),xyz.shape))
 
-        xyz,scale,rot,sh_0,sh_rest,opacity=density_controller.step(opt,epoch)
-        progress_bar.update()  
+        utils.wrapper.PruningScoreSink.disarm()
+        xyz,scale,rot,sh_0,sh_rest,opacity=density_controller.step(opt,epoch,epoch,scores)
+        with torch.no_grad():
+            if hard_prune_bool and pp.cluster_size>0:
+                # Hard prunes fire off the densification cadence, so the next
+                # epoch's spatial_refine will not rebuild the AABBs in time.
+                cluster_origin,cluster_extend=scene.cluster.get_cluster_AABB(
+                    xyz,scale.exp(),torch.nn.functional.normalize(rot,dim=0))
+        progress_bar.update()
 
         if epoch in save_ply or epoch==total_epoch-1:
             if epoch==total_epoch-1:
