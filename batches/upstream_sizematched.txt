@@ -1,0 +1,16 @@
+# Upstream LiteGS given AdaKeep's own final primitive count per scene, so the two arms
+# are size-matched. Isolates the pruning CRITERION from the model SIZE: if AdaKeep still
+# has the smaller train-test gap here, the gain is the criterion, not the capacity cut.
+up13_match_bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|--opacity_reset_mode reset --target_primitives 1189760
+up13_match_flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|--target_primitives 1066240
+up13_match_garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|--target_primitives 557824
+up13_match_stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 536960
+up13_match_treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|--target_primitives 792960
+up13_match_room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|--target_primitives 757504
+up13_match_counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|--target_primitives 1087360
+up13_match_kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|--target_primitives 727040
+up13_match_bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|--target_primitives 721024
+up13_match_truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/truck|images|--target_primitives 434176
+up13_match_train|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/train_tt|images|--target_primitives 647936
+up13_match_drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|--target_primitives 860288
+up13_match_playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|--target_primitives 462720

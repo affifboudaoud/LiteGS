@@ -1,0 +1,16 @@
+# Upstream LiteGS in its published 'aggressive' 10k config at 1M, all 13 scenes:
+# the exact configuration scripts/full_eval_aggressive.py uses for the README table,
+# so this is a like-for-like check of the published per-scene numbers.
+up13_agg_bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|--opacity_reset_mode reset --target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/truck|images|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_train|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/train_tt|images|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up13_agg_playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2

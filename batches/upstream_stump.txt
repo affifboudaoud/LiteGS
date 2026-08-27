@@ -1,0 +1,9 @@
+# name|scene_path|images|extra_flags   -- pristine upstream LiteGS
+# up_stump_1m_30k : upstream standard protocol (30k iters, its default target of 1M)
+# up_stump_1m_10k : upstream "aggressive" config, the one the published README table reports
+# up_stump_3m_30k : matched to our fork's LiteGS-3M arm
+# up_garden_1m_30k: control on a scene where our fork already agrees with published
+up_stump_1m_30k|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 1000000
+up_stump_1m_10k|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 1000000 --iterations 10000 --position_lr_max_steps 10000 --position_lr_final 0.000016 --densification_interval 2
+up_stump_3m_30k|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 3000000
+up_garden_1m_30k|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|--target_primitives 1000000

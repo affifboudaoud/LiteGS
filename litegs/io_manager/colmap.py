@@ -182,8 +182,21 @@ def load_frames(path:str,image_dir:str)->tuple[dict[int,PinHoleCameraInfo],list[
     ImageFrameList:list[ImageFrame]=[]
 
     for CameraArg in cam_intrinsics.values():
-        if(CameraArg.model=="PINHOLE"):
-            CameraInfoDict[CameraArg.id]=PinHoleCameraInfo(CameraArg.id,CameraArg.width,CameraArg.height,CameraArg.params)
+        # PATCH (ours, not upstream): upstream accepts only PINHOLE, and every Mip-NeRF 360
+        # reconstruction ships SIMPLE_RADIAL, so upstream loads zero cameras and dies with
+        # "num_samples=0". This is the same mapping method/litegs already carries and that
+        # env/patch_camera_models.py applies to the other baseline forks. It touches
+        # intrinsics only; density control is untouched.
+        model=CameraArg.model
+        p=CameraArg.params
+        if model in ("SIMPLE_PINHOLE","SIMPLE_RADIAL","RADIAL"):
+            fx=fy=p[0]
+        elif model in ("PINHOLE","OPENCV","FULL_OPENCV","OPENCV_FISHEYE"):
+            fx,fy=p[0],p[1]
+        else:
+            print(f"[load_frames] unsupported camera model {model}; skipping camera {CameraArg.id}")
+            continue
+        CameraInfoDict[CameraArg.id]=PinHoleCameraInfo(CameraArg.id,CameraArg.width,CameraArg.height,[fx,fy])
 
     for ImgArg in cam_extrinsics.values():
         if ImgArg.camera_id in CameraInfoDict.keys():

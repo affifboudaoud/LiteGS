@@ -1,0 +1,15 @@
+# Pristine upstream LiteGS, all 13 scenes, 30k iters, --target_primitives 1000000.
+# Image folders follow upstream scripts/full_eval_aggressive.py, which match ours.
+up13_1m_bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|--opacity_reset_mode reset --target_primitives 1000000
+up13_1m_flowers|/capstor/scratch/cscs/aboudaou/data/mipnerf360/flowers|images_4|--target_primitives 1000000
+up13_1m_garden|/capstor/scratch/cscs/aboudaou/data/mipnerf360/garden|images_4|--target_primitives 1000000
+up13_1m_stump|/capstor/scratch/cscs/aboudaou/data/mipnerf360/stump|images_4|--target_primitives 1000000
+up13_1m_treehill|/capstor/scratch/cscs/aboudaou/data/mipnerf360/treehill|images_4|--target_primitives 1000000
+up13_1m_room|/capstor/scratch/cscs/aboudaou/data/mipnerf360/room|images_2|--target_primitives 1000000
+up13_1m_counter|/capstor/scratch/cscs/aboudaou/data/mipnerf360/counter|images_2|--target_primitives 1000000
+up13_1m_kitchen|/capstor/scratch/cscs/aboudaou/data/mipnerf360/kitchen|images_2|--target_primitives 1000000
+up13_1m_bonsai|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bonsai|images_2|--target_primitives 1000000
+up13_1m_truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/truck|images|--target_primitives 1000000
+up13_1m_train|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/train_tt|images|--target_primitives 1000000
+up13_1m_drjohnson|/capstor/scratch/cscs/aboudaou/data/deep_blending/drjohnson|images|--target_primitives 1000000
+up13_1m_playroom|/capstor/scratch/cscs/aboudaou/data/deep_blending/playroom|images|--target_primitives 1000000

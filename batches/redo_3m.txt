@@ -1,0 +1,3 @@
+up13_3m_bicycle|/capstor/scratch/cscs/aboudaou/data/mipnerf360/bicycle|images_4|--opacity_reset_mode reset --target_primitives 3000000
+up13_3m_truck|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/truck|images|--target_primitives 3000000
+up13_3m_train|/capstor/scratch/cscs/aboudaou/workspace/adakeep/experiments/00_shared/train_tt|images|--target_primitives 3000000
