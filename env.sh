@@ -1,10 +1,11 @@
-# Pristine upstream LiteGS (github.com/MooreThreads/LiteGS @ 004b9521) — source before
-# building or running. Kept SEPARATE from the AdaKeep `litegs` environment on purpose:
-# both install a module named litegs_fused from different sources, and our fork's
-# rasterizer writes the per-Gaussian sensitivity scores that upstream's does not.
-# Sharing one environment would silently swap the rasterizer under whichever ran second.
-SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/baselines/litegs_upstream
-SS_ENV=/capstor/scratch/cscs/aboudaou/envs/litegs_upstream
+# AdaKeep on pristine upstream LiteGS (this tree = upstream @ 004b9521 + the minimal
+# AdaKeep port) — source before building or running. Kept SEPARATE from both the
+# `litegs` (old fork) and `litegs_upstream` environments on purpose: all three install
+# a module named litegs_fused from different sources, and this tree's rasterizer emits
+# the per-Gaussian pruning score that upstream's does not. Sharing an environment would
+# silently swap the rasterizer under whichever ran second.
+SS_ROOT=/capstor/scratch/cscs/aboudaou/workspace/adakeep/method/litegs_up_adakeep
+SS_ENV=/capstor/scratch/cscs/aboudaou/envs/litegs_up_adakeep
 
 source /users/aboudaou/miniconda3/etc/profile.d/conda.sh
 export CONDA_PKGS_DIRS=/capstor/scratch/cscs/aboudaou/conda_pkgs
@@ -31,3 +32,5 @@ export LD_LIBRARY_PATH="$CUDA_HOME/lib:$CUDA_HOME/targets/sbsa-linux/lib:${_TORC
 
 export WANDB_MODE=offline
 export WANDB_SILENT=true
+export LITEGS_WANDB_DIR=${LITEGS_WANDB_DIR:-/capstor/scratch/cscs/aboudaou/LiteGS_wandb}
+export WANDB_DIR="$LITEGS_WANDB_DIR"

@@ -12,4 +12,8 @@ trace_*.json
 debug_gradient*
 profiler_input_data
 nan_data
-dataset/*
+dataset/*buildbin/
+output/
+logs/
+__pycache__/
+*.so
