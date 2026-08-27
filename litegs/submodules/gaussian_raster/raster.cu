@@ -610,6 +610,7 @@ __global__ void raster_backward_kernel(
     PackedGrad* __restrict__ packed_grad,         //[batch,point_num,9]
     torch::PackedTensorAccessor32<float, 3, torch::RestrictPtrTraits> out_err_sum,  //[batch,1,point_num]
     torch::PackedTensorAccessor32<float, 3, torch::RestrictPtrTraits> out_err_square_sum,  //[batch,1,point_num]
+    torch::PackedTensorAccessor32<float, 2, torch::RestrictPtrTraits> out_dG2,  //[batch,point_num] AdaKeep pruning score
     int tiles_num_x, int img_h, int img_w,int pointsnum)
 {
     constexpr int VECTOR_SIZE = 2;
@@ -729,6 +730,12 @@ __global__ void raster_backward_kernel(
                 float grad_bxcy = 0;
                 float grad_neg_half_c = 0;
                 float grad_basic = 0;
+                // AdaKeep pruning score accumulation: sum over pixels of
+                // opacity^2 * (unit-image-gradient d_alpha)^2. Accumulated on every
+                // backward pass, independent of enable_statistic.
+                float local_dG2 = 0.0;
+                float alpha_sq = __half2float(point_color_x2.a.x);
+                alpha_sq *= alpha_sq;
                 #pragma unroll
                 for (int i = 0; i < PIXELS_PER_THREAD; i++)
                 {
@@ -765,6 +772,14 @@ __global__ void raster_backward_kernel(
                         d_alpha += (point_color_x2.r - reg_buffer[i].r) * reg_buffer[i].t * shared_img_grad[0][i][threadIdx.y * blockDim.x + threadIdx.x];
                         d_alpha += (point_color_x2.g - reg_buffer[i].g) * reg_buffer[i].t * shared_img_grad[1][i][threadIdx.y * blockDim.x + threadIdx.x];
                         d_alpha += (point_color_x2.b - reg_buffer[i].b) * reg_buffer[i].t * shared_img_grad[2][i][threadIdx.y * blockDim.x + threadIdx.x];
+
+                        // AdaKeep pruning score: d_alpha under a dummy d_img = 1 loss.
+                        // Must read reg_buffer colors BEFORE the accumulation update below.
+                        half2 d_alpha_speedy = half2(0,0);
+                        d_alpha_speedy += (point_color_x2.r - reg_buffer[i].r) * reg_buffer[i].t;
+                        d_alpha_speedy += (point_color_x2.g - reg_buffer[i].g) * reg_buffer[i].t;
+                        d_alpha_speedy += (point_color_x2.b - reg_buffer[i].b) * reg_buffer[i].t;
+
                         reg_buffer[i].r += alpha * (point_color_x2.r - reg_buffer[i].r);//0-256
                         reg_buffer[i].g += alpha * (point_color_x2.g - reg_buffer[i].g);
                         reg_buffer[i].b += alpha * (point_color_x2.b - reg_buffer[i].b);
@@ -775,6 +790,12 @@ __global__ void raster_backward_kernel(
 
                         grad_a += d_alpha * G;
                         half2 d_G = point_color_x2.a * d_alpha;
+
+                        // AdaKeep pruning score accumulation
+                        float dgs_x = __half2float(d_alpha_speedy.x);
+                        float dgs_y = __half2float(d_alpha_speedy.y);
+                        local_dG2 += alpha_sq * (dgs_x * dgs_x + dgs_y * dgs_y);
+
                         half2 d_power = G * d_G;//G * point_alpha * d_alpha
                         if (enable_statistic)
                         {
@@ -790,7 +811,17 @@ __global__ void raster_backward_kernel(
                         grad_basic += ((float)grad_basic_x2.x + (float)grad_basic_x2.y);
                     }
                 }
-                
+
+                // AdaKeep pruning score: warp-reduce and accumulate. Deliberately
+                // outside the grad_a nonzero guard below (matches the fork): a
+                // primitive can carry score mass while its image gradient is zero.
+                local_dG2 *= INV_SCALER * INV_SCALER;
+                warp_reduce_sum<float, false>(local_dG2);
+                if (threadIdx.x == 0)
+                {
+                    atomicAdd(&out_dG2[batch_id][point_id], local_dG2);
+                }
+
                 PackedGrad* grad_addr = packed_grad + point_id;
                 //unsigned mask = __ballot_sync(0xffffffff, grad_opacity!=0);
                 if (__any_sync(0xffffffff, grad_a.x!=half(0)|| grad_a.y!=half(0)))
@@ -898,6 +929,7 @@ d_depth_img.packed_accessor32<float, 4, torch::RestrictPtrTraits>(),\
 reinterpret_cast<PackedGrad*>(packed_grad.data_ptr<float>()),\
 err_sum.packed_accessor32<float, 3, torch::RestrictPtrTraits >(),\
 err_square_sum.packed_accessor32<float, 3, torch::RestrictPtrTraits >(),\
+dG2.packed_accessor32<float, 2, torch::RestrictPtrTraits >(),\
 tilesnum_x, img_h, img_w, packed_params.size(1)
 
 #define LAUNCH_RASTER_BACKWARD_KERNEL(TILE_H, TILE_W, STATISTIC, TRANS, DEPTH) \
@@ -981,7 +1013,8 @@ std::vector<at::Tensor> rasterize_backward(
     at::Tensor packed_grad = torch::zeros({ batch_num,points_num,sizeof(PackedGrad)/sizeof(float)}, packed_params.options());
     at::Tensor err_square_sum = torch::zeros({ batch_num,1,points_num }, packed_params.options());
     at::Tensor err_sum = torch::zeros({ batch_num,1,points_num }, packed_params.options());
-    
+    at::Tensor dG2 = torch::zeros({ batch_num,points_num }, packed_params.options());// AdaKeep pruning score
+
     int tiles_per_block = 4;
     dim3 Block3d(std::ceil(render_tile_num / float(tiles_per_block)), viewsnum, 1);
     dim3 Thread3d(32, tiles_per_block);
@@ -1033,5 +1066,5 @@ std::vector<at::Tensor> rasterize_backward(
         d_opacity.packed_accessor32<float, 2, torch::RestrictPtrTraits >());
     CUDA_CHECK_ERRORS;
 
-    return { d_ndc ,d_cov2d_inv ,d_color,d_opacity,err_sum,err_square_sum };
+    return { d_ndc ,d_cov2d_inv ,d_color,d_opacity,err_sum,err_square_sum,dG2 };
 }
