@@ -441,6 +441,52 @@ class CreateCov2dDirectly(BaseWrapper):
         cov2d[:,:,1,1]+=0.3
         return cov2d.permute((0,2,3,1))
 
+class PruningScoreSink:
+    """Where the raster backward leaves its per-primitive AdaKeep pruning score.
+
+    The score is a by-product: the backward kernel accumulates it on every pass
+    whether or not anyone wants it. Arming this lets the backward add straight
+    into the epoch's accumulator with no autograd plumbing.
+
+    The chunk mapping comes from StatisticsHelperInst.compact_mask /
+    valid_length, which render_preprocess sets for the view being rendered. That
+    is the same convention update_mean_std reads, and it holds here because
+    pruning epochs are a subset of the epochs that collect statistics (see
+    DensityControllerOfficial.is_stats_needed). Under the GPU-driven pipeline
+    the compacted tail beyond valid_length is dirty, so the scatter must go
+    through gpu_driven_pipeline_sparse_op exactly as update_mean_std does.
+    """
+    buffer:torch.Tensor|None = None
+    chunk_size:int = 1
+
+    @classmethod
+    def arm(cls, buffer:torch.Tensor, chunk_size:int) -> None:
+        cls.buffer, cls.chunk_size = buffer, max(1, chunk_size)
+
+    @classmethod
+    def disarm(cls) -> None:
+        cls.buffer, cls.chunk_size = None, 1
+
+    @classmethod
+    @torch.no_grad()
+    def accumulate(cls, compact_score:torch.Tensor) -> None:
+        if cls.buffer is None:
+            return
+        chunkid = StatisticsHelperInst.compact_mask
+        valid = StatisticsHelperInst.valid_length
+        score = compact_score.detach()
+        if chunkid is None:
+            cls.buffer += score.reshape(-1)
+        elif valid is None:
+            cls.buffer.view(-1, cls.chunk_size).index_add_(
+                0, chunkid.to(torch.long), score.view(-1, cls.chunk_size))
+        else:
+            litegs_fused.gpu_driven_pipeline_sparse_op(
+                cls.buffer.view(1, -1, cls.chunk_size),
+                score.view(1, -1, cls.chunk_size),
+                chunkid, valid, "add")
+
+
 class GaussiansRasterFunc(torch.autograd.Function):
     @staticmethod
     def forward(
@@ -489,10 +535,11 @@ class GaussiansRasterFunc(torch.autograd.Function):
 
         grad_rgb_image_max=grad_rgb_image.abs().max()
         grad_rgb_image=grad_rgb_image/grad_rgb_image_max
-        grad_ndc,grad_cov2d_inv,grad_color,grad_opacities,_,grad_o_square=litegs_fused.rasterize_backward(sorted_pointId,tile_start_index,packed_params,tiles,
+        grad_ndc,grad_cov2d_inv,grad_color,grad_opacities,_,grad_o_square,grad_scores=litegs_fused.rasterize_backward(sorted_pointId,tile_start_index,packed_params,tiles,
                                                                                           transmitance,lst_contributor,
                                                                                           grad_rgb_image,grad_transmitance_image,grad_depth_image,grad_rgb_image_max,
                                                                                           img_h,img_w,tile_h,tile_w,StatisticsHelperInst.bStart)
+        PruningScoreSink.accumulate(grad_scores)
         if StatisticsHelperInst.bStart:
             #if err_sum.isinf().any() or err_square_sum.isinf().any():
             #    breakpoint()
